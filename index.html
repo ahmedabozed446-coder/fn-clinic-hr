@@ -238,18 +238,18 @@ tr.att-lv td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 tr.att-off td{color:var(--muted)}
 tr.att-otd td{background:color-mix(in srgb,var(--good) 10%,transparent)}
 .btn.danger{background:#b3261e;border-color:#b3261e;color:#fff}
-.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;min-height:32px;cursor:pointer}.chip[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;min-height:32px;cursor:pointer}.chip[aria-pressed=true]{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:600}
 .days{display:flex;flex-wrap:wrap;gap:6px}.emp-set{display:grid;gap:6px;margin-top:8px}.emp-row{display:grid;grid-template-columns:minmax(140px,220px) 100px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
-.set-strip label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#555}.set-strip input[type=number],.emp-row input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:120px}
-.decs{white-space:normal;min-width:170px}.decl{display:flex;flex-direction:column;gap:1px;margin:2px 0}.decl small{color:#666;font-size:11px}tr.att-bad td{background:#fdf0ea}tr.att-warn td{background:#fff8e6}
-.altrow{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;padding:2px 0 4px}.altrow input[type=number]{width:56px}.altrow input[type=date]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px}
+.set-strip label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.set-strip input[type=number],.emp-row input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:120px;background:var(--surface);color:var(--ink)}
+.decs{white-space:normal;min-width:170px}.decl{display:flex;flex-direction:column;gap:1px;margin:2px 0}.decl small{color:var(--muted);font-size:11px}tr.att-bad td{background:rgba(240,138,128,.12)}tr.att-warn td{background:rgba(224,176,96,.13)}
+.altrow{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;padding:2px 0 4px}.altrow input[type=number]{width:56px}.altrow input[type=date]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
 table.perm td.c,table.perm th.c{text-align:center;width:110px}table.perm tr.pg td{background:var(--line);font-weight:bold;color:var(--accent)}table.perm input{width:18px;height:18px}
-.payin{width:78px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;text-align:center}
-tr.det>td{padding:0;background:#f6f9fa}.det-in{padding:12px}.flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.fl{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.fl h4{margin:0 0 6px}.fl ul{margin:0;padding-inline-start:18px;font-size:13px}
-.ap-راحة{background:#eceff1}.ap-غايب{background:#f8cbad}.ap-بصمة-ناقصة{background:#ffe699}.ap-إجازة{background:#ddebf7}.ap-ممتاز{background:#c6e0b4}.ap-جيد-جدًا{background:#ddebf7}.ap-جيد{background:#ffe699}.ap-يحتاج-متابعة{background:#f8cbad}.ap-حاضر{background:transparent}
+.payin{width:78px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;text-align:center;background:var(--surface);color:var(--ink)}
+tr.det>td{padding:0;background:var(--bg)}.det-in{padding:12px}.flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.fl{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.fl h4{margin:0 0 6px}.fl ul{margin:0;padding-inline-start:18px;font-size:13px}
+.ap-راحة,.ap-غايب,.ap-بصمة-ناقصة,.ap-إجازة,.ap-ممتاز,.ap-جيد-جدًا,.ap-جيد,.ap-يحتاج-متابعة{color:#1c2b2e}.ap-راحة{background:#eceff1}.ap-غايب{background:#f8cbad}.ap-بصمة-ناقصة{background:#ffe699}.ap-إجازة{background:#ddebf7}.ap-ممتاز{background:#c6e0b4}.ap-جيد-جدًا{background:#ddebf7}.ap-جيد{background:#ffe699}.ap-يحتاج-متابعة{background:#f8cbad}.ap-حاضر{background:transparent}
 @media(max-width:700px){.emp-row{grid-template-columns:1fr 90px}.emp-row .days{grid-column:1/-1}}
-.steps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.steps span{padding:6px 12px;border-radius:999px;background:var(--line);font-size:13px;color:#555}.steps span.done{background:#d9efe3;color:#1d6b43}.steps span.cur{background:var(--accent);color:#fff;font-weight:bold}
-.decsel{font:inherit;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);max-width:190px}.decsel.pend{border-color:#c08a2b;background:#fff7e6}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.steps span{padding:6px 12px;border-radius:999px;background:var(--line);font-size:13px;color:var(--muted)}.steps span.done{background:#d9efe3;color:#1d6b43}.steps span.cur{background:var(--accent);color:#fff;font-weight:bold}
+.decsel{font:inherit;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);max-width:190px;background:var(--surface);color:var(--ink)}.decsel.pend{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .infoband h4{margin:14px 0 6px;color:var(--accent)}details summary{cursor:pointer;margin:8px 0}
 .linkbtn{font:inherit;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-align:start;text-decoration:underline;text-underline-offset:3px}
 .linkbtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -2404,12 +2404,13 @@ const CORE = (() => {
       if (!gc.length && !Object.keys(man).length) continue;
       const first = gc.length ? dkey(gc[0].t) : cfg.start, last = gc.length ? dkey(gc[gc.length - 1].t) : cfg.end;
       // من إمتى لإمتى: تاريخ التعيين ونهاية الخدمة من السيستم
-      let s = o.hire && o.hire > cfg.start ? o.hire : cfg.start, e = o.end && o.end < cfg.end ? o.end : cfg.end;
+      const cEnd = cfg.today && cfg.today < cfg.end ? cfg.today : cfg.end; // الأيام اللي لسه ما جتش مش بتتحسب
+      let s = o.hire && o.hire > cfg.start ? o.hire : cfg.start, e = o.end && o.end < cEnd ? o.end : cEnd;
       if (s > e) continue;
       const note = [];
       if (s > cfg.start) note.push(`تاريخ التعيين ${fmtD(s)}.`);
-      if (e < cfg.end) note.push(`نهاية الخدمة ${fmtD(e)}.`);
-      if (gc.length && last < addD(cfg.end, -4) && e === cfg.end) note.push(`آخر بصمة ${fmtD(last)} – لو ساب الشغل سجّل نهاية خدمته.`);
+      if (e < cEnd) note.push(`نهاية الخدمة ${fmtD(e)}.`); else if (cEnd < cfg.end) note.push(`محسوب لحد النهارده ${fmtD(cEnd)}.`);
+      if (gc.length && last < addD(e, -4) && e === cEnd) note.push(`آخر بصمة ${fmtD(last)} – لو ساب الشغل سجّل نهاية خدمته.`);
       if (gc.length && first > addD(cfg.start, 2) && s === cfg.start) note.push(`أول بصمة ${fmtD(first)}.`);
       if (o.custom) note.push(`الساعات المطلوبة ${req} يوميًا والإجازة الأسبوعية ${off.map(d => AR[d]).join(' و') || 'مفيش'}.`);
       if (alt) note.push(`نظام ${alt.w || 1} يوم شغل و${alt.r || 1} يوم راحة من ${fmtD(alt.from)}.`);
@@ -2645,7 +2646,7 @@ function attRun(y, m) {
   const emp = {}, man = {};
   for (const e of D.emps) { if (attExempt(e)) continue; const n = U[e.id], custom = (e.reqH != null && e.reqH !== '') || !!e.offD || !!+e.daysReq; emp[n] = {req: empReq(e), off: empOff(e), custom, hire: e.hire || null, end: e.end || null, daysReq: +e.daysReq || 0}; }
   for (const [k, x] of Object.entries((doc && doc.man) || {})) { const [id, d] = k.split('|'), e = empById[id]; if (!e) continue; const n = U[e.id]; (man[n] = man[n] || {})[d] = {v: (x.v || []).map((mm, j, arr) => { if (mm == null || mm === '') return null; let t = CORE.dms(d) + tmin(mm) * 60e3; const prev = arr.slice(0, j).filter(z => z != null && z !== '').pop(); if (prev != null && tmin(mm) < tmin(prev)) t += 864e5; return t; }), note: x.note || ''}; }
-  const R = CORE.compute(P, {start: P0.from, end: P0.to, req: +cfg0.req || 8, miss: +cfg0.miss || 0, off: weekendDays(), w: (+cfg0.w || 50) / 100, emp, man, hol: holidaySet(), clinic: S.clinic || '',
+  const R = CORE.compute(P, {today, start: P0.from, end: P0.to, req: +cfg0.req || 8, miss: +cfg0.miss || 0, off: weekendDays(), w: (+cfg0.w || 50) / 100, emp, man, hol: holidaySet(), clinic: S.clinic || '',
     leave: (n, k) => { const e = byName[n]; return e ? onLeaveOn(e, k) : null; }, label: `فترة ${MONTHS[m - 1]} ${y} (${periodTxt(y, m)})`});
   for (const em of R.emps) { const e = byName[em.name]; em.id = e ? e.id : null; attDecide(em, doc, cfg0); }
   ATTRUN.sig = sig; ATTRUN.R = R; return R;
@@ -2838,7 +2839,8 @@ async function attApprove(y, m, on) {
 /* ---------- صفحة البصمة ---------- */
 const stPill = t => `<span class="pill ap-${esc(t).replace(/ /g, '-')}">${esc(t)}</span>`;
 R.att = function () {
-  if (!st.ay) { const P0 = periodKeyOf(today).split('-').map(Number); st.ay = P0[0]; st.am = P0[1]; }
+  if (!st.ay) { const ks = Object.keys(ATT).filter(k => { const [a, b] = k.split('-').map(Number); return attPeriod(a, b).from <= addDay(today, -7); }).sort();
+    const P0 = (ks.length ? ks[ks.length - 1] : periodKeyOf(addDay(today, -7))).split('-').map(Number); st.ay = P0[0]; st.am = P0[1]; }
   const y = st.ay, m = st.am, key = attKey(y, m), doc = ATT[key], cfg = attCfg();
   const edit = may('att'), lk = isLocked(y, m), ok = doc && doc.ok, R0 = doc ? attRun(y, m) : null, E = R0 ? R0.emps : [];
   const ys = [...new Set([...Object.keys(ATT).map(k => +k.slice(0, 4)), new Date().getFullYear(), y])].sort();
@@ -2858,7 +2860,7 @@ R.att = function () {
   }
   const S1 = f => E.reduce((a, e) => a + f(e), 0);
   const pays = E.map(em => ({em, pv: attPayOf(em, doc)}));
-  const inp = (em, k, pv) => `<input class="payin" type="number" step="0.25" min="0" data-attpay="${em.id}|${k}" value="${esc(pv[k])}" title="حسب قراراتك: ${esc(k === 'ot' ? pv.dOt : k === 'abs' ? pv.dAbs : pv.dSh)}"${ok || !edit ? ' disabled' : ''}${pv.ov[k] != null ? ' style="border-color:#c08a2b;background:#fff7e6"' : ''}>`;
+  const inp = (em, k, pv) => `<input class="payin" type="number" step="0.25" min="0" data-attpay="${em.id}|${k}" value="${esc(pv[k])}" title="حسب قراراتك: ${esc(k === 'ot' ? pv.dOt : k === 'abs' ? pv.dAbs : pv.dSh)}"${ok || !edit ? ' disabled' : ''}${pv.ov[k] != null ? ' style="border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset"' : ''}>`;
   const H = ['الموظف', 'الحضور', 'غياب', 'ناقصة', 'الساعات', 'المطلوب', 'إضافي', 'أقل', 'الصافي', 'التقييم', 'محتاج قرار', 'خصم غياب (يوم)', 'إضافي يُصرف (س)', 'خصم وقت أقل (يوم)', 'ملاحظات'];
   const rowsH = pays.map(({em, pv}, i) => {
     const net = em.ot - em.short, open = st.attEmp === em.id;
