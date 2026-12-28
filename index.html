@@ -3603,7 +3603,11 @@ function buildStaffDoc(e) {
     abs: A ? {absent: rr(A.tot.absent), unpaid: rr(A.tot.unpaid), annual: rr(A.tot.annual), sick: rr(A.tot.sick), other: rr(A.tot.other)} : null
   };
 }
-const staffKey = d => { if (!d) return ''; const x = {...d}; delete x.at; return JSON.stringify(x); };
+/* Firestore بيرجّع الحقول مترتبة أبجدياً، فالمقارنة لازم تتجاهل ترتيب المفاتيح، وإلا كل نسخة ترجع تتكتب تاني في لفة ما بتخلصش */
+const stableStr = v => v === undefined ? undefined : v === null || typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(x => stableStr(x) ?? 'null').join(',') + ']'
+  : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stableStr(v[k])).join(',') + '}';
+const staffKey = d => { if (!d) return ''; const x = {...d}; delete x.at; return stableStr(JSON.parse(JSON.stringify(x))); };
+const STAFF_W = {};
 function scheduleStaffSync() {
   if (!io.db || io.mode !== 'full' || !me.canEdit || !STAFF_READY || !D.emps.length) return;
   clearTimeout(staffTimer); staffTimer = setTimeout(syncStaff, 2500);
@@ -3614,7 +3618,11 @@ async function syncStaff() {
   try {
     for (const e of D.emps) {
       const doc = buildStaffDoc(e), id = String(e.id);
-      if (staffKey(doc) !== staffKey(STAFF[id])) { doc.at = new Date().toISOString(); await io.db.doc('staff/' + id).set(doc); STAFF[id] = doc; }
+      if (staffKey(doc) !== staffKey(STAFF[id])) {
+        // حماية: لو نفس الملف اتكتب أكتر من 4 مرات في 10 دقايق نوقف ونبلّغ بدل ما نستهلك الحصة
+        const w = (STAFF_W[id] || []).filter(t => Date.now() - t < 6e5); if (w.length >= 4) { io.staffLoop = true; console.warn('staff sync loop stopped for', id); continue; }
+        STAFF_W[id] = [...w, Date.now()];
+        doc.at = new Date().toISOString(); await io.db.doc('staff/' + id).set(doc); STAFF[id] = doc; }
     }
   } catch (err) { /* قواعد الأمان القديمة قد تمنع الكتابة: تظهر رسالة في صفحة الصلاحيات */ io.staffErr = true; }
   staffBusy = false;
