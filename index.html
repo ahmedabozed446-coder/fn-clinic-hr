@@ -242,9 +242,11 @@ tr.att-otd td{background:color-mix(in srgb,var(--good) 10%,transparent)}
 .days{display:flex;flex-wrap:wrap;gap:6px}.emp-set{display:grid;gap:6px;margin-top:8px}.emp-row{display:grid;grid-template-columns:minmax(140px,220px) 100px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .set-strip label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#555}.set-strip input[type=number],.emp-row input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:120px}
 .decs{white-space:normal;min-width:170px}.decl{display:flex;flex-direction:column;gap:1px;margin:2px 0}.decl small{color:#666;font-size:11px}tr.att-bad td{background:#fdf0ea}tr.att-warn td{background:#fff8e6}
+.altrow{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;padding:2px 0 4px}.altrow input[type=number]{width:56px}.altrow input[type=date]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px}
+table.perm td.c,table.perm th.c{text-align:center;width:110px}table.perm tr.pg td{background:var(--line);font-weight:bold;color:var(--accent)}table.perm input{width:18px;height:18px}
 .payin{width:78px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;text-align:center}
 tr.det>td{padding:0;background:#f6f9fa}.det-in{padding:12px}.flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.fl{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.fl h4{margin:0 0 6px}.fl ul{margin:0;padding-inline-start:18px;font-size:13px}
-.ap-غايب{background:#f8cbad}.ap-بصمة-ناقصة{background:#ffe699}.ap-إجازة{background:#ddebf7}.ap-ممتاز{background:#c6e0b4}.ap-جيد-جدًا{background:#ddebf7}.ap-جيد{background:#ffe699}.ap-يحتاج-متابعة{background:#f8cbad}.ap-حاضر{background:transparent}
+.ap-راحة{background:#eceff1}.ap-غايب{background:#f8cbad}.ap-بصمة-ناقصة{background:#ffe699}.ap-إجازة{background:#ddebf7}.ap-ممتاز{background:#c6e0b4}.ap-جيد-جدًا{background:#ddebf7}.ap-جيد{background:#ffe699}.ap-يحتاج-متابعة{background:#f8cbad}.ap-حاضر{background:transparent}
 @media(max-width:700px){.emp-row{grid-template-columns:1fr 90px}.emp-row .days{grid-column:1/-1}}
 .steps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.steps span{padding:6px 12px;border-radius:999px;background:var(--line);font-size:13px;color:#555}.steps span.done{background:#d9efe3;color:#1d6b43}.steps span.cur{background:var(--accent);color:#fff;font-weight:bold}
 .decsel{font:inherit;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);max-width:190px}.decsel.pend{border-color:#c08a2b;background:#fff7e6}
@@ -738,15 +740,50 @@ const COLNAME = {enc: 'استبدال الإجازات', eos: 'تسويات نه
 /* ---------- roles and permissions (the page enforces steps; the store enforces who may write at all) ---------- */
 const roleOf = uid => (uid && uid === me.id && me.isOwner) ? 'مدير' : (ROLES[uid] && ROLES[uid].role) || (uid === me.id && me.canEdit ? 'محرر' : 'مشاهد');
 const myRole = () => roleOf(me.id);
-const RIGHTS = {
-  emps: ['مدير', 'موارد بشرية', 'محرر'], docs: ['مدير', 'موارد بشرية', 'محرر'], lv: ['مدير', 'موارد بشرية', 'محرر'], plan: ['مدير', 'موارد بشرية', 'محرر'],
-  enc: ['مدير', 'موارد بشرية', 'محاسب', 'محرر'], eos: ['مدير', 'محاسب', 'محرر'], cert: ['مدير', 'موارد بشرية', 'محاسب', 'محرر'],
-  pen: ['مدير', 'موارد بشرية', 'محرر'], adj: ['مدير', 'موارد بشرية', 'محرر'], hist: ['مدير', 'موارد بشرية', 'محاسب', 'محرر'], pay: ['مدير', 'محاسب', 'محرر'], adv: ['مدير', 'محاسب', 'محرر'],
-  'close-submit': ['مدير', 'محاسب', 'محرر'], 'close-pay': ['مدير', 'محاسب'], 'close-approve': ['مدير'], 'close-reopen': ['مدير'],
-  'req-manager': ['مدير'], 'req-hr': ['مدير', 'موارد بشرية'], settings: ['مدير'], roles: ['مدير'], import: ['مدير', 'محرر'], restore: ['مدير'], audit: ['مدير', 'موارد بشرية', 'محاسب', 'محرر'],
-  summary: ['مدير', 'محرر']
-};
-const may = a => io.mode === 'full' && me.canEdit && (RIGHTS[a] || []).includes(myRole());
+/* مصفوفة الصلاحيات: الأدمن بيعلّم ✓ لكل دور من صفحة «الصلاحيات»، والقيم الافتراضية زي ملف بشرة */
+const PROLES = ['مدير', 'محاسب', 'موارد بشرية', 'مشاهد', 'رئيس مباشر'];
+const PROLE_LBL = {'مدير': 'أدمن / مدير', 'رئيس مباشر': 'رئيس مباشر (من البوابة)'};
+const A_ = ['مدير', 'محاسب', 'موارد بشرية'], ALL_ = ['مدير', 'محاسب', 'موارد بشرية', 'مشاهد'];
+const PERM_DEF = [
+  ['العرض', 'v-pay', 'عرض الرواتب والقسائم وسجل الرواتب والسلف', ALL_, 'v'],
+  ['العرض', 'v-prov', 'عرض المخصصات وكشف حساب الأرصدة', ['مدير', 'محاسب', 'موارد بشرية'], 'v'],
+  ['العرض', 'v-att', 'عرض البصمة', A_, 'v'],
+  ['العرض', 'v-reports', 'التقارير', ALL_, 'v'],
+  ['العرض', 'audit', 'سجل التعديلات', A_, 'v'],
+  ['الموظفون', 'emps', 'إضافة وتعديل الموظفين وإنهاء الخدمة', ['مدير', 'موارد بشرية'], 'e'],
+  ['الموظفون', 'docs', 'إدارة مستندات الموظفين', ['مدير', 'موارد بشرية'], 'e'],
+  ['الموظفون', 'pen', 'الجزاءات', ['مدير', 'موارد بشرية'], 'e'],
+  ['الموظفون', 'hist', 'سجل الرواتب والزيادات', ['مدير', 'محاسب'], 'e'],
+  ['الموظفون', 'cert', 'إصدار شهادات الراتب', A_, 'e'],
+  ['الطلبات', 'req-manager', 'الموافقة بدل الرئيس المباشر (للي مالوش رئيس مباشر)', ['مدير'], 'e'],
+  ['الطلبات', 'req-hr', 'الاعتماد النهائي للطلب وتسجيل الإجازة', ['مدير', 'محاسب'], 'e'],
+  ['الطلبات', 'req-admin', 'إلغاء طلب معتمد (ويتشال من سجل الإجازات)', ['مدير'], 'e'],
+  ['الإجازات', 'lv', 'تسجيل وتعديل الإجازات', A_, 'e'],
+  ['الإجازات', 'plan', 'خطة الإجازات', ['مدير', 'موارد بشرية'], 'e'],
+  ['الإجازات', 'adj', 'تسوية الأرصدة يدوياً', ['مدير', 'محاسب'], 'e'],
+  ['الإجازات', 'enc', 'استبدال رصيد الإجازات', ['مدير', 'محاسب'], 'e'],
+  ['البصمة', 'att', 'رفع البصمة والقرارات واعتمادها', A_, 'e'],
+  ['البصمة', 'att-cfg', 'إعدادات البصمة والدوام', ['مدير'], 'e'],
+  ['الرواتب', 'pay', 'إنشاء كشف الرواتب وتعديل البنود', ['مدير', 'محاسب'], 'e'],
+  ['الرواتب', 'close-submit', 'إرسال الكشف للاعتماد', ['مدير', 'محاسب'], 'e'],
+  ['الرواتب', 'close-approve', 'اعتماد كشف الرواتب', ['مدير'], 'e'],
+  ['الرواتب', 'close-pay', 'تسجيل دفع الرواتب', ['مدير', 'محاسب'], 'e'],
+  ['الرواتب', 'close-reopen', 'إعادة فتح كشف معتمد', ['مدير'], 'e'],
+  ['الرواتب', 'adv', 'السلف', ['مدير', 'محاسب'], 'e'],
+  ['الرواتب', 'eos', 'تسوية وصرف نهاية الخدمة', ['مدير', 'محاسب'], 'e'],
+  ['إدارة النظام', 'settings', 'إعدادات النظام', ['مدير'], 'e'],
+  ['إدارة النظام', 'import', 'رفع ملفات Excel والنسخ الاحتياطي', ['مدير'], 'e'],
+  ['إدارة النظام', 'restore', 'استرجاع نسخة احتياطية', ['مدير'], 'e'],
+  ['إدارة النظام', 'summary', 'نشر الملخص', ['مدير'], 'e'],
+  ['البوابة (الرئيس المباشر)', 'team-req', 'الموافقة على طلبات فريقه', ['رئيس مباشر'], 'p'],
+  ['البوابة (الرئيس المباشر)', 'team-lv', 'عرض إجازات فريقه وأرصدتهم', ['رئيس مباشر'], 'p']
+];
+const permMap = () => { const m = (ROLES._perms && ROLES._perms.m) || {}, o = {}; for (const [, k, , d] of PERM_DEF) o[k] = Array.isArray(m[k]) ? m[k] : d; return o; };
+const roleHas = (role, k) => { if (role === 'مدير') return true; const L0 = permMap()[k] || []; return role === 'محرر' ? L0.includes('محاسب') || L0.includes('موارد بشرية') : L0.includes(role); };
+const may = a => io.mode === 'full' && me.canEdit && (a === 'roles' ? myRole() === 'مدير' : roleHas(myRole(), a));
+const mayV = a => io.mode === 'full' && roleHas(myRole(), a);
+const VIEW_PERM = {payroll: 'v-pay', payslip: 'v-pay', advances: 'v-pay', hist: 'v-pay', prov: 'v-prov', att: 'v-att', reports: 'v-reports', audit: 'audit', perms: 'roles'};
+const viewOk = k => !VIEW_PERM[k] || (k === 'perms' ? myRole() === 'مدير' : mayV(VIEW_PERM[k]));
 const mayReq = () => io.mode === 'full' && !!me.id;
 
 /* ---------- payroll helpers ---------- */
@@ -834,7 +871,8 @@ const FORMS = {
     F_('status', 'الحالة', 'sel', {opts: [ACTIVE, 'منتهي الخدمة']}), F_('end', 'تاريخ نهاية الخدمة', 'date'), F_('basic', 'الراتب الأساسي', 'num'), F_('house', 'بدل سكن', 'num'),
     F_('trans', 'بدل مواصلات', 'num'), F_('other', 'بدلات أخرى', 'num'), F_('bank', 'البنك', 'text'), F_('iban', 'رقم الحساب / IBAN', 'text'), F_('open', 'رصيد إجازات افتتاحي (يوم) في تاريخ بداية النظام', 'num'), F_('eosOpen', 'رصيد نهاية خدمة افتتاحي (يوم) – فارغ = يتحسب من تاريخ التعيين', 'num'),
     F_('pm', 'طريقة استلام الراتب', 'sel', {opts: PAY_METHODS}), F_('fp', 'رقم البصمة في الجهاز (فارغ = رقم الموظف)', 'text'), F_('attOff', 'مستثنى من البصمة', 'sel', {opts: ['لا', 'نعم']}),
-    F_('shStart', 'بداية دوامه (لو مختلف عن الافتراضي)', 'text'), F_('shEnd', 'نهاية دوامه (لو مختلف)', 'text'), F_('off', 'يوم راحة إضافي ثابت له', 'sel', {opts: ['', ...DAYS_AR]}), F_('offWeek', 'أيام راحة متغيرة له في الأسبوع (فارغ = حسب الإعدادات)', 'num'), F_('note', 'ملاحظات', 'area')]},
+    F_('shStart', 'بداية دوامه (لو مختلف عن الافتراضي)', 'text'), F_('shEnd', 'نهاية دوامه (لو مختلف)', 'text'), F_('off', 'يوم راحة إضافي ثابت له', 'sel', {opts: ['', ...DAYS_AR]}), F_('reqH', 'ساعات الشغل المطلوبة له في اليوم (فارغ = حسب الإعدادات)', 'num'), F_('offD', 'إجازته الأسبوعية (مثال: الجمعة، السبت – فارغ = حسب الإعدادات، - = مفيش)', 'text'),
+    F_('daysReq', 'عدد أيام الشغل المطلوبة منه في الفترة (مثال 13 – فارغ = كل الأيام)', 'num'), F_('mgr', 'الرئيس المباشر (يوافق على طلباته الأول)', 'emp'), F_('note', 'ملاحظات', 'area')]},
   lv: {title: 'إجازة تمت', fields: () => [F_('id', 'الموظف', 'emp', {req: 1}), F_('type', 'نوع الإجازة', 'sel', {opts: LTYPES()}), F_('from', 'من تاريخ', 'date'), F_('to', 'إلى تاريخ', 'date'),
     F_('days', 'عدد الأيام (بدون الجمعة – تقدر تعدّلها)', 'num', {hint: 1}), F_('note', 'ملاحظات', 'area')]},
   plan: {title: 'إجازة مخططة', fields: () => [F_('id', 'الموظف', 'emp', {req: 1}), F_('type', 'نوع الإجازة', 'sel', {opts: LTYPES()}), F_('from', 'من تاريخ', 'date', {req: 1}), F_('to', 'إلى تاريخ', 'date', {req: 1}),
@@ -1046,7 +1084,8 @@ async function saveRecord(col, key, v) {
     const before = {...S}; await io.db.doc('hr/settings').set(v); await logAudit('تعديل', col, 'الإعدادات', diff(col, before, v)); return;
   }
   if (col === 'req') {
-    await io.db.collection('requests').add({...v, k: undefined, status: 'بانتظار المدير', at: new Date().toISOString(), by: me.id || '', steps: [{a: 'تقديم الطلب', by: me.id || '', at: new Date().toISOString()}]});
+    const mg = reqMgr(v.id);
+    await io.db.collection('requests').add({...v, k: undefined, ...(mg ? {mgr: mg} : {}), status: mg ? RQM : 'بانتظار المدير', at: new Date().toISOString(), by: me.id || '', steps: [{a: 'تقديم الطلب', by: me.id || '', at: new Date().toISOString()}]});
     return;
   }
   if (col === 'pay') {
@@ -1201,7 +1240,7 @@ async function submitForm() {
     } else if (col === 'setpw') {
       await resetUserPassword(ACCT_CTX, String(v.password)); MODAL.open = false; io.note = 'تم تعيين كلمة المرور الجديدة. يدخل بنفس اسم المستخدم والكلمة الجديدة.';
     } else if (col === 'myreq') {
-      await submitMyReq(v); MODAL.open = false; io.note = 'تم إرسال طلب الإجازة للمدير. تابع حالته من «إجازاتي».';
+      await submitMyReq(v); MODAL.open = false; io.note = PORTAL.d && PORTAL.d.mgr != null ? 'تم إرسال طلب الإجازة لرئيسك المباشر. تابع حالته من «إجازاتي».' : 'تم إرسال طلب الإجازة للمدير. تابع حالته من «إجازاتي».';
     } else if (col === 'mypw') {
       await changeMyPw(v); MODAL.open = false; io.note = 'تم تغيير الرقم السري.';
     } else if (col === 'newuser') {
@@ -1370,15 +1409,17 @@ async function closeAction(y, m, act, comment) {
 async function reqAction(k, act) {
   const r = REQ.find(x => x.k === k); if (!r) return;
   const now = new Date().toISOString();
-  const map = {'mok': ['موافقة المدير', 'بانتظار الموارد البشرية'], 'mno': ['رفض المدير', 'مرفوض'], 'hok': ['اعتماد الموارد البشرية', 'معتمد'], 'hno': ['رفض الموارد البشرية', 'مرفوض'], 'cancel': ['إلغاء الطلب', 'ملغي']};
+  const map = {'mok': ['موافقة المدير', 'بانتظار المحاسب'], 'mno': ['رفض المدير', 'مرفوض'], 'hok': ['الاعتماد النهائي', 'معتمد'], 'hno': ['رفض الاعتماد النهائي', 'مرفوض'], 'cancel': ['إلغاء الطلب', 'ملغي'], 'void': ['إلغاء بعد الاعتماد', 'ملغي']};
   const [label, next] = map[act];
   try {
     const steps = [...(r.steps || []), {a: label, by: me.id || '', at: now}];
     await io.db.doc('requests/' + k).update({status: next, steps});
     if (act === 'hok') {
-      await mutRows('plan', rows => rows.push({k: rid(), id: r.id, type: r.type, from: r.from, to: r.to, days: r.days, status: 'معتمد', note: 'من طلب إجازة معتمد' + (r.note ? ' – ' + r.note : '')}));
+      // الطلب المعتمد بيتسجل في سجل الإجازات: الرصيد، شرائح المرضية، الخصم بدون راتب، والبصمة بيقروا منه
+      await mutRows('lv', rows => { if (!rows.some(x => x.req === k)) rows.push({k: rid(), id: r.id, type: r.type, from: r.from, to: r.to, days: r.days, note: 'من طلب الموظف' + (r.note ? ' – ' + r.note : ''), req: k}); });
       await touch();
     }
+    if (act === 'void') { await mutRows('lv', rows => { const i = rows.findIndex(x => x.req === k); if (i >= 0) rows.splice(i, 1); }); await touch(); }
     await logAudit(label, 'req', labelOf('lv', r), [{f: 'الحالة', o: r.status, n: next}]);
     io.note = label + '.';
   } catch (e) { io.note = writeErr(e); }
@@ -1387,12 +1428,14 @@ async function reqAction(k, act) {
 
 /* ---------- views ---------- */
 R.approvals = function () {
-  const pend = REQ.filter(r => ['بانتظار المدير', 'بانتظار الموارد البشرية'].includes(r.status));
+  const pend = REQ.filter(r => RQPEND.includes(r.status));
   const done = REQ.filter(r => !pend.includes(r)).slice(0, 30);
   const btns = r => {
     const b = [];
-    if (r.status === 'بانتظار المدير' && may('req-manager')) b.push(`<button class="mini ok" data-act="req:${r.k}:mok">موافقة</button><button class="mini danger" data-act="req:${r.k}:mno">رفض</button>`);
-    if (r.status === 'بانتظار الموارد البشرية' && may('req-hr')) b.push(`<button class="mini ok" data-act="req:${r.k}:hok">اعتماد</button><button class="mini danger" data-act="req:${r.k}:hno">رفض</button>`);
+    if (RQ1.includes(r.status) && may('req-manager')) b.push(`<button class="mini ok" data-act="req:${r.k}:mok">موافقة</button><button class="mini danger" data-act="req:${r.k}:mno">رفض</button>`);
+    if (r.status === RQM && may('req-manager')) b.push(`<button class="mini ok" data-act="req:${r.k}:mok" title="بدل الرئيس المباشر">موافقة بدل الرئيس</button>`);
+    if (r.status === 'معتمد' && may('req-admin')) b.push(`<button class="mini danger" data-act="req:${r.k}:void" title="يلغي الطلب ويشيل الإجازة من السجل">إلغاء</button>`);
+    if (RQ2.includes(r.status) && may('req-hr')) b.push(`<button class="mini ok" data-act="req:${r.k}:hok">اعتماد نهائي</button><button class="mini danger" data-act="req:${r.k}:hno">رفض</button>`);
     if (pend.includes(r) && r.by === me.id) b.push(`<button class="mini" data-act="req:${r.k}:cancel">إلغاء</button>`);
     b.push(`<button class="mini" data-act="printreq:${r.k}">طباعة</button>`);
     return `<td class="acts">${b.join('')}</td>`;
@@ -1412,7 +1455,7 @@ R.approvals = function () {
   };
   resolveNames([...REQ.map(r => r.by), ...REQ.flatMap(r => (r.steps || []).map(s => s.by)), ...Object.values(CLOSE).flatMap(c => (c.steps || []).map(s => s.by))]);
   return `<h2>الاعتمادات</h2>
-  <div class="tiles">${tile('طلبات إجازة بانتظار المدير', REQ.filter(r => r.status === 'بانتظار المدير').length)}${tile('بانتظار الموارد البشرية', REQ.filter(r => r.status === 'بانتظار الموارد البشرية').length)}
+  <div class="tiles">${tile('بانتظار الرئيس المباشر', REQ.filter(r => r.status === RQM).length)}${tile('بانتظار المدير', REQ.filter(r => RQ1.includes(r.status)).length)}${tile('بانتظار الاعتماد النهائي', REQ.filter(r => RQ2.includes(r.status)).length)}
     ${tile('شهور بانتظار اعتماد الرواتب', Object.values(CLOSE).filter(c => c.status === 'بانتظار الاعتماد').length, '', 'gold')}${tile('دورك', esc(myRole()))}</div>
   <div class="panel"><div class="row between"><h3>طلبات الإجازة الجارية</h3>${mayReq() ? '<button class="btn" data-act="add:req">+ طلب إجازة</button>' : ''}</div>
     ${table([['الموظف'], ['النوع'], ['من'], ['إلى'], ['الأيام', 1], ['الحالة'], ['قدّمه'], ['ملاحظات'], ['']], pend.map(reqRow))}
@@ -1501,8 +1544,31 @@ function staffAccountsPanel() {
       return `<tr>${td(e.id)}${td(esc(e.name) + (e.status === ACTIVE ? '' : ' <small>(منتهي)</small>'))}${td(!L ? '<span class="pill st-غير_مسجل">لا يوجد</span>' : off ? '<span class="pill st-موقوف">موقوف</span>' : pillSt('مفعّل'))}${td(u && u.seen ? dt(u.seen) : '—')}
       <td class="acts">${L ? `<button class="mini" data-act="staffnew:${e.id}">رقم سري جديد</button>${off ? `<button class="mini ok" data-act="staffon:${e.id}">تفعيل</button>` : `<button class="mini danger" data-act="staffoff:${e.id}">إيقاف</button>`}` : `<button class="mini ok" data-act="staffnew:${e.id}">إنشاء حساب</button>`}</td></tr>`; }))}</div>`;
 }
+R.perms = function () {
+  if (myRole() !== 'مدير') return '<div class="panel"><p class="empty">صفحة الصلاحيات للأدمن بس.</p></div>';
+  const M = st.permDraft || permMap(), dirty = !!st.permDraft, groups = [...new Set(PERM_DEF.map(x => x[0]))];
+  const cnt = r => Object.entries(ROLES).filter(([u, x]) => !u.startsWith('_') && x && x.role === r && !x.disabled).length;
+  const mgrs = D.emps.filter(e => e.status === ACTIVE && D.emps.some(x => x.status === ACTIVE && String(x.mgr) === String(e.id)));
+  const cell = (k, kind, r) => r === 'مدير' ? '<td class="c">✓</td>' : (kind === 'p') !== (r === 'رئيس مباشر') ? '<td class="c muted">—</td>'
+    : `<td class="c"><input type="checkbox" data-perm="${k}|${r}"${(M[k] || []).includes(r) ? ' checked' : ''} aria-label="${esc(r)}"></td>`;
+  return `<div class="row between"><h2>الصلاحيات</h2><div class="row">${dirty ? '<button class="btn" data-act="permsave">حفظ الصلاحيات</button><button class="btn ghost" data-act="permcancel">إلغاء التعديلات</button>' : ''}<button class="btn ghost" data-act="permdef">رجّع للافتراضي</button></div></div>
+  ${dirty ? '<p class="msg warn">فيه تعديلات لسه ما اتحفظتش.</p>' : ''}
+  <div class="panel"><div class="scroll"><table class="perm"><thead><tr><th>الصلاحية</th>${PROLES.map(r => `<th class="c">${esc(PROLE_LBL[r] || r)}<br><small>${r === 'رئيس مباشر' ? mgrs.length + ' موظف' : cnt(r) + ' مستخدم'}</small></th>`).join('')}</tr></thead><tbody>
+    ${groups.map(g => `<tr class="pg"><td colspan="${PROLES.length + 1}">${esc(g)}</td></tr>` + PERM_DEF.filter(x => x[0] === g).map(([, k, l, , kind]) => `<tr><td>${esc(l)}</td>${PROLES.map(r => cell(k, kind, r)).join('')}</tr>`).join('')).join('')}
+  </tbody></table></div>
+  <p class="note">✓ = مسموح. الأدمن عنده كل حاجة دايماً. «مشاهد» بيشوف بس حتى لو علّمت له تعديل. الصلاحيات دي بتتحكم في اللي بيظهر وفي الأزرار، وقاعدة البيانات نفسها مقفولة على الموظفين والمشاهد.</p></div>
+  <div class="panel"><h3>الرؤساء المباشرين</h3>${mgrs.length ? table([['الرئيس المباشر'], ['فريقه']], mgrs.map(e => `<tr>${td(esc(e.name))}${td(D.emps.filter(x => x.status === ACTIVE && String(x.mgr) === String(e.id)).map(x => esc(x.name)).join('، '))}</tr>`)) : '<p class="empty">لسه مفيش. من «الموظفين» ← تعديل ← «الرئيس المباشر» اختار لكل موظف رئيسه.</p>'}
+    <p class="note">الرئيس المباشر بيدخل من بوابة الموظف عادي برقمه، وهيلاقي صفحة «فريقي» فيها طلبات فريقه يوافق عليها أو يرفضها. مسار الطلب: الموظف ← الرئيس المباشر ← الاعتماد النهائي (المحاسب) ← بيتسجل في سجل الإجازات لوحده. الموظف اللي مالوش رئيس مباشر طلبه بيروح للمدير الأول.</p></div>`;
+};
+async function permSave(M) {
+  const old = permMap(), ch = [];
+  for (const [, k, l] of PERM_DEF) { const a = (old[k] || []).slice().sort().join('، '), b = (M[k] || []).slice().sort().join('، '); if (a !== b) ch.push({f: l, o: a, n: b}); }
+  try { await io.db.doc('roles/_perms').set({m: M, at: new Date().toISOString(), by: me.id || ''}); await logAudit('تعديل الصلاحيات', 'roles', 'مصفوفة الصلاحيات', ch); st.permDraft = null; io.note = 'تم حفظ الصلاحيات.'; scheduleStaffSync(); }
+  catch (e) { io.note = writeErr(e); }
+  render();
+}
 R.admin = function () {
-  const ids = [...new Set([...Object.keys(USERS), ...Object.keys(ROLES), me.id].filter(u => u && u !== '_init' && !(ROLES[u] && ROLES[u].role === 'موظف') && !(USERS[u] && USERS[u].emp != null)))];
+  const ids = [...new Set([...Object.keys(USERS), ...Object.keys(ROLES), me.id].filter(u => u && u !== '_init' && u !== '_perms' && !(ROLES[u] && ROLES[u].role === 'موظف') && !(USERS[u] && USERS[u].emp != null)))];
   resolveNames(ids);
   const s = S;
   return `<h2>الإعدادات والصلاحيات</h2>
@@ -1627,7 +1693,7 @@ const RS = {
 const SHEETS = {set: 'الإعدادات', emp: 'الموظفين', pay: 'كشف الرواتب', adv: 'السلف', lv: 'الإجازات'};
 const XS = {plan: 'خطة الإجازات', docs: 'المستندات', hist: 'سجل الرواتب', pen: 'الجزاءات والإنذارات', adj: 'تسويات الأرصدة'};
 const HEAD = {
-  emp: ['رقم الموظف', 'الاسم', 'الوظيفة', 'القسم', 'الجنسية', 'الرقم المدني', 'الهاتف', 'تاريخ التعيين', 'الحالة', 'تاريخ نهاية الخدمة', 'الراتب الأساسي', 'بدل سكن', 'بدل مواصلات', 'بدلات أخرى', 'إجمالي الراتب', 'البنك', 'رقم الحساب / IBAN', 'رصيد إجازات افتتاحي (يوم)', 'ملاحظات', 'رصيد نهاية خدمة افتتاحي (يوم)', 'طريقة استلام الراتب', 'رقم البصمة', 'مستثنى من البصمة', 'بداية الدوام', 'نهاية الدوام', 'يوم راحة إضافي', 'أيام راحة متغيرة في الأسبوع'],
+  emp: ['رقم الموظف', 'الاسم', 'الوظيفة', 'القسم', 'الجنسية', 'الرقم المدني', 'الهاتف', 'تاريخ التعيين', 'الحالة', 'تاريخ نهاية الخدمة', 'الراتب الأساسي', 'بدل سكن', 'بدل مواصلات', 'بدلات أخرى', 'إجمالي الراتب', 'البنك', 'رقم الحساب / IBAN', 'رصيد إجازات افتتاحي (يوم)', 'ملاحظات', 'رصيد نهاية خدمة افتتاحي (يوم)', 'طريقة استلام الراتب', 'رقم البصمة', 'مستثنى من البصمة', 'بداية الدوام', 'نهاية الدوام', 'يوم راحة إضافي', 'أيام راحة متغيرة في الأسبوع', 'الرئيس المباشر (رقم)', 'الساعات المطلوبة يومياً', 'الإجازة الأسبوعية', 'أيام الشغل في الفترة'],
   pay: ['السنة', 'الشهر', 'رقم الموظف', 'الاسم', 'القسم', 'الأساسي', 'بدل سكن', 'بدل مواصلات', 'بدلات أخرى', 'ساعات إضافي', 'قيمة الإضافي', 'مكافآت / حوافز', 'إجمالي الاستحقاقات', 'أيام غياب / بدون راتب', 'خصم الغياب', 'خصم قسط سلفة', 'خصومات أخرى', 'إجمالي الخصومات', 'صافي الراتب', 'ملاحظات', 'عمولة البنك', 'طريقة الدفع', '', '', '', '', '', '', 'بدل استبدال إجازات', 'فرق راتب بأثر رجعي'],
   adv: ['تاريخ السلفة', 'رقم الموظف', 'الاسم', 'مبلغ السلفة', 'عدد الأقساط', 'القسط الشهري', 'ملاحظات'],
   lv: ['رقم الموظف', 'الاسم', 'نوع الإجازة', 'من تاريخ', 'إلى تاريخ', 'عدد الأيام', 'ملاحظات'],
@@ -1664,7 +1730,7 @@ function parseWorkbook(buf) {
   const warn = [];
   const emps = grid(SHEETS.emp).filter(r => isN(r[0])).map(r => ({id: r[0], name: tx(r[1]), job: tx(r[2]), dept: tx(r[3]), nat: tx(r[4]), civil: tx(r[5]), phone: tx(r[6]), hire: toIso(r[7]),
     status: tx(r[8]) || ACTIVE, end: toIso(r[9]), basic: nv(r[10]), house: nv(r[11]), trans: nv(r[12]), other: nv(r[13]), bank: tx(r[15]), iban: tx(r[16]), open: nv(r[17]), note: tx(r[18]), eosOpen: isN(r[19]) ? Number(r[19]) : null,
-    pm: PAY_METHODS.includes(tx(r[20])) ? tx(r[20]) : '', fp: r[21] == null ? '' : String(r[21]).trim(), attOff: tx(r[22]) === 'نعم' ? 'نعم' : 'لا', shStart: tx(r[23]), shEnd: tx(r[24]), off: DAYS_AR.includes(tx(r[25])) ? tx(r[25]) : '', offWeek: isN(r[26]) ? r[26] : null}));
+    pm: PAY_METHODS.includes(tx(r[20])) ? tx(r[20]) : '', fp: r[21] == null ? '' : String(r[21]).trim(), attOff: tx(r[22]) === 'نعم' ? 'نعم' : 'لا', shStart: tx(r[23]), shEnd: tx(r[24]), off: DAYS_AR.includes(tx(r[25])) ? tx(r[25]) : '', offWeek: isN(r[26]) ? r[26] : null, mgr: isN(r[27]) ? r[27] : null, reqH: isN(r[28]) ? r[28] : null, offD: tx(r[29]) || '', daysReq: isN(r[30]) ? r[30] : null}));
   const byId = Object.fromEntries(emps.map(e => [e.id, e]));
   if (new Set(emps.map(e => e.id)).size !== emps.length) warn.push('يوجد رقم موظف مكرر في صفحة الموظفين.');
   if (emps.some(e => !e.hire)) warn.push('بعض الموظفين بدون تاريخ تعيين، فلن تُحسب لهم نهاية الخدمة.');
@@ -1714,7 +1780,7 @@ function buildWorkbook() {
   for (let i = 0; i < 21; i++) setRows.push([null, SETLAB[i] ?? (i === 19 ? 'التنبيه قبل انتهاء المستند (يوم)' : i === 20 ? 'طريقة اكتساب رصيد الإجازات' : null), i === 19 ? (S.alert || 60) : i === 20 ? (S.accrual || ACCR[0]) : (sv[i] ?? null), null, null, ...lists.map(l => l[i] ?? null)]);
   const wsS = XLSX.utils.aoa_to_sheet(setRows); wsS['!cols'] = [3, 46, 18, 3, 3, 18, 20, 16, 16].map(w => ({wch: w}));
   add(SHEETS.emp, 'سجل الموظفين', HEAD.emp, D.emps.map((e, i) => [e.id, e.name, e.job, e.dept, e.nat, e.civil, e.phone, serial(e.hire), e.status, serial(e.end), e.basic, e.house, e.trans, e.other,
-    {t: 'n', v: e.basic + e.house + e.trans + e.other, f: `SUM(K${i + 5}:N${i + 5})`}, e.bank, e.iban, e.open, e.note, hasEosOpen(e) ? e.eosOpen : null, e.pm || null, e.fp || null, e.attOff === 'نعم' ? 'نعم' : null, e.shStart || null, e.shEnd || null, e.off || null, e.offWeek != null && e.offWeek !== '' ? +e.offWeek : null]), [11, 26, 18, 14, 12, 16, 14, 13, 16, 13, 12, 11, 11, 11, 13, 14, 26, 14, 26, 18, 16, 12, 14, 12, 12, 14, 14]);
+    {t: 'n', v: e.basic + e.house + e.trans + e.other, f: `SUM(K${i + 5}:N${i + 5})`}, e.bank, e.iban, e.open, e.note, hasEosOpen(e) ? e.eosOpen : null, e.pm || null, e.fp || null, e.attOff === 'نعم' ? 'نعم' : null, e.shStart || null, e.shEnd || null, e.off || null, e.offWeek != null && e.offWeek !== '' ? +e.offWeek : null, e.mgr || null, e.reqH != null && e.reqH !== '' ? +e.reqH : null, e.offD || null, e.daysReq || null]), [11, 26, 18, 14, 12, 16, 14, 13, 16, 13, 12, 11, 11, 11, 13, 14, 26, 14, 26, 18, 16, 12, 14, 12, 12, 14, 14, 14, 14, 16, 14]);
   const pays = [...D.pay].sort((a, b) => a.y - b.y || a.m - b.m || a.id - b.id);
   add(SHEETS.pay, 'كشف الرواتب الشهري', HEAD.pay, pays.map((p, i) => { const r = i + 5; return [p.y, p.m, p.id, p.name, p.dept, p.basic, p.house, p.trans, p.other, p.othrs || null,
     {t: 'n', v: p.ot, f: `ROUND(J${r}*F${r}/${Q}$C$6/${Q}$C$7*${Q}$C$8,3)`}, p.bonus || null, {t: 'n', v: p.gross, f: `SUM(F${r}:I${r})+K${r}+L${r}+AC${r}+AD${r}`}, p.absd || null,
@@ -1805,13 +1871,13 @@ const FGROUPS = [['الرئيسية', [['dashboard', 'لوحة التحكم', '�
   ['الموظفون', [['employees', 'الموظفون', '👥'], ['profile', 'ملف الموظف', '🪪'], ['docs', 'المستندات', '📄'], ['pen', 'الجزاءات', '⚠']]],
   ['الحضور والرواتب', [['att', 'البصمة', '🕘'], ['payroll', 'كشف الرواتب', '💰'], ['payslip', 'قسيمة الراتب', '🧾'], ['advances', 'السلف', '↗'], ['hist', 'سجل الرواتب', '📈']]],
   ['الإجازات', [['leaves', 'الإجازات', '🌴'], ['plan', 'خطة الإجازات', '📅'], ['balances', 'الأرصدة ونهاية الخدمة', '⚖'], ['prov', 'المخصصات', '🏦']]],
-  ['التقارير والإدارة', [['reports', 'التقارير', '📊'], ['audit', 'سجل التعديلات', '🕑'], ['admin', 'الإعدادات والصلاحيات', '⚙'], ['data', 'Excel والنسخ', '⇅']]]];
+  ['التقارير والإدارة', [['reports', 'التقارير', '📊'], ['audit', 'سجل التعديلات', '🕑'], ['admin', 'الإعدادات والمستخدمين', '⚙'], ['perms', 'الصلاحيات', '🔐'], ['data', 'Excel والنسخ', '⇅']]]];
 const FVIEWS = FGROUPS.flatMap(g => g[1].map(([k, l]) => [k, l]));
 function render() {
   if (io.mode === 'portal') { document.body.classList.remove('side', 'navopen'); return renderPortal(); }
   applyLangDir();
   { const ft = document.querySelector('#appFoot span'); if (ft) ft.textContent = 'مستوصف فن – الكويت · نظام شؤون الموظفين'; }
-  const full = io.mode === 'full', views = full ? FVIEWS : SVIEWS;
+  const full = io.mode === 'full', views = full ? FVIEWS.filter(([k]) => viewOk(k)) : SVIEWS;
   let v = location.hash.slice(1); if (!views.some(x => x[0] === v)) v = views[0][0];
   const clinic = full ? S.clinic : (SUM && SUM.clinic) || S.clinic;
   document.getElementById('clinic').textContent = 'نظام شؤون الموظفين – ' + (clinic || 'العيادة');
@@ -1819,11 +1885,11 @@ function render() {
   document.body.classList.toggle('side', full);
   const navA = ([k, l, ic]) => { const badge = full && k === 'approvals' ? pendingCount() : full && k === 'docs' ? D.docs.filter(d => ['منتهي', 'ينتهي قريباً'].includes(docState(d).s)).length : 0;
     return `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}>${ic ? `<i aria-hidden="true">${ic}</i>` : ''}<span>${l}</span>${badge ? ` <span class="cnt-b">${badge}</span>` : ''}</a>`; };
-  document.getElementById('nav').innerHTML = io.mode === 'loading' ? '' : full ? FGROUPS.map(([g, items]) => `<div class="ng" role="group" aria-label="${g}"><div class="ngt">${g}</div>${items.map(navA).join('')}</div>`).join('') : views.map(navA).join('');
+  document.getElementById('nav').innerHTML = io.mode === 'loading' ? '' : full ? FGROUPS.map(([g, items]) => [g, items.filter(([k]) => viewOk(k))]).filter(([, it]) => it.length).map(([g, items]) => `<div class="ng" role="group" aria-label="${g}"><div class="ngt">${g}</div>${items.map(navA).join('')}</div>`).join('') : views.map(navA).join('');
   let html;
   if (io.mode === 'loading') html = `<div class="splash"><img src="${LOGO_SRC()}" alt=""><p>${esc(io.msg)}</p></div>`;
   else if (!full) html = SUM ? RS[v]() : `<div class="panel"><p class="empty">${esc(io.msg)}</p></div>`;
-  else if (v === 'data' || v === 'admin' || v === 'audit') html = R[v]();
+  else if (v === 'data' || v === 'admin' || v === 'audit' || v === 'perms') html = R[v]();
   else if (!D.emps.length) html = `<div class="panel"><p class="empty">لا توجد بيانات بعد. ${may('import') ? 'افتح <a href="#data" style="color:var(--accent)">Excel والنسخ</a> وارفع ملف النظام.' : 'اطلب من المدير رفع ملف النظام.'}</p></div>`;
   else html = R[v]();
   if (io.note) html = `<p class="msg toast" role="status">${esc(io.note)} <button class="mini" data-act="clrnote" aria-label="إغلاق">×</button></p>` + html;
@@ -1837,7 +1903,9 @@ function render() {
   const cur = document.querySelector('nav a[aria-current]'); if (cur && !full) cur.scrollIntoView({block: 'nearest', inline: 'center'});
   const hd = document.querySelector('header'); if (hd) document.documentElement.style.setProperty('--hh', hd.offsetHeight + 'px');
 }
-const pendingCount = () => REQ.filter(r => (r.status === 'بانتظار المدير' && may('req-manager')) || (r.status === 'بانتظار الموارد البشرية' && may('req-hr'))).length
+const reqMgr = id => { const e = empById[id]; if (!e || !e.mgr || !permMap()['team-req'].includes('رئيس مباشر')) return null; const m = empById[e.mgr]; return m && m.status === ACTIVE && String(m.id) !== String(id) ? +m.id : null; };
+const RQ1 = ['بانتظار المدير'], RQ2 = ['بانتظار المحاسب', 'بانتظار الموارد البشرية'], RQM = 'بانتظار الرئيس المباشر', RQPEND = [...RQ1, ...RQ2, RQM];
+const pendingCount = () => REQ.filter(r => (RQ1.includes(r.status) && may('req-manager')) || (RQ2.includes(r.status) && may('req-hr'))).length
   + Object.values(CLOSE).filter(c => c.status === 'بانتظار الاعتماد' && may('close-approve')).length;
 
 const app = document.getElementById('app'), modal = document.getElementById('modal');
@@ -1860,9 +1928,11 @@ app.addEventListener('change', async e => {
   if (t.dataset.ks) { st[t.dataset.ks] = t.value; return render(); }
   if (t.id === 'fpfile') { const f = t.files[0]; if (!f) return; t.value = ''; try { readFpFile(await f.arrayBuffer(), f.name); io.note = ''; } catch (err) { io.note = 'تعذر قراءة ملف البصمة: ' + (err.message || 'صيغة غير مدعومة'); } return render(); }
   if (t.dataset.fpmap != null) { ATTIMP.fpmap[t.dataset.fpmap] = {id: t.value === 'ign' ? 'ign' : t.value ? Number(t.value) : '', saved: false}; attParse(); return render(); }
+  if (t.dataset.perm) { const [k, r] = t.dataset.perm.split('|'); const M = st.permDraft || JSON.parse(JSON.stringify(permMap())); const L0 = new Set(M[k] || []); if (t.checked) L0.add(r); else L0.delete(r); M[k] = [...L0]; st.permDraft = M; return render(); }
   if (t.dataset.dec) { const [key, id, d, kind] = t.dataset.dec.split('|'); return saveDec(key, [[id + '|' + d, kind, t.value]]); }
   if (t.dataset.attpay) { const [id, k] = t.dataset.attpay.split('|'); return attSetPay(+id, k, t.value); }
   if (t.dataset.attcfg) { const v = t.value; if (v === '' || !isFinite(+v)) return; return io.db.doc('hr/attcfg').set({...attCfg(), [t.dataset.attcfg]: +v}).catch(err => { io.note = writeErr(err); render(); }); }
+  if (t.dataset.attdq) { const v = t.value; return attSaveEmp(+t.dataset.attdq, {daysReq: v === '' ? null : Math.max(1, Math.min(31, +v || 0))}); }
   if (t.dataset.attreq) { const v = t.value; const e0 = empById[+t.dataset.attreq]; return attSaveEmp(+t.dataset.attreq, {reqH: v === '' ? null : +v, offD: v === '' ? '' : (e0 && e0.offD) || attCfg().off}); }
   if (t.dataset.st) { st[t.dataset.st] = t.value; return render(); }
   const k = t.dataset.k; if (k) { st[k] = Number(t.value); render(); }
@@ -1890,6 +1960,7 @@ document.addEventListener('click', e => {
   else if (act === 'lang') setLang(LANG === 'en' ? 'ar' : 'en');
   else if (act === 'myreq') openForm('myreq', null, {type: S.ltypes[0]});
   else if (act === 'mypw') openForm('mypw', null, {});
+  else if (act === 'tmok' || act === 'tmno') teamDecide(x, act === 'tmok');
   else if (act === 'mycancel') cancelMyReq(x).catch(err => { io.note = writeErr(err); render(); });
   else if (act === 'pslip') printPortalSlip(+x, +y2);
   else if (act === 'pcert') printCert();
@@ -1900,11 +1971,15 @@ document.addEventListener('click', e => {
   else if (act === 'gen') generateMonth(st.fy, st.fm);
   else if (act === 'attsave') saveAttImport();
   else if (act === 'fpmapsave') saveFpMap();
+  else if (act === 'permsave') permSave(st.permDraft || permMap());
+  else if (act === 'permcancel') { st.permDraft = null; render(); }
+  else if (act === 'permdef') { st.permDraft = Object.fromEntries(PERM_DEF.map(([, k, , d]) => [k, d.slice()])); render(); }
+  else if (act === 'attunlv') attUnLeave(+x, y2);
   else if (act === 'attbulk') attBulk(x, y2, b.dataset.act.split(':')[3]);
   else if (act === 'attdelgo') attDelete(st.ay, st.am);
   else if (act === 'attoff') { const d = +x, cur = weekendDays(), nx = cur.includes(d) ? cur.filter(z => z !== d) : [...cur, d]; io.db.doc('hr/attcfg').set({...attCfg(), off: nx.map(z => DAYS_AR[z]).join('، ')}).catch(err => { io.note = writeErr(err); render(); }); }
   else if (act === 'attoffe') { const e0 = empById[+x], d = +y2; if (e0) { const cur = empOff(e0), nx = cur.includes(d) ? cur.filter(z => z !== d) : [...cur, d]; attSaveEmp(e0.id, {offD: nx.map(z => DAYS_AR[z]).join('، ') || '-', reqH: e0.reqH != null && e0.reqH !== '' ? e0.reqH : +attCfg().req}); } }
-  else if (act === 'attcust') { const e0 = empById[+x]; st.attSp = true; if (e0) attSaveEmp(e0.id, y2 === '1' ? {reqH: +attCfg().req, offD: attCfg().off} : {reqH: null, offD: ''}); }
+  else if (act === 'attcust') { const e0 = empById[+x]; st.attSp = true; if (e0) attSaveEmp(e0.id, y2 === '1' ? {reqH: +attCfg().req, offD: attCfg().off} : {reqH: null, offD: '', daysReq: null}); }
   else if (act === 'attok' || act === 'attunok') attApprove(st.ay, st.am, act === 'attok');
   else if (act === 'attcancel') { Object.assign(ATTIMP, {rows: null, head: null, map: null, res: null, file: '', fpmap: null}); render(); }
   else if (act === 'attcfg') openForm('attcfg', null, {...attCfg()});
@@ -2191,9 +2266,9 @@ const OT_MODES = ['بموافقتي يوم بيوم', 'تلقائي (إلا ال
 const SH_MODES = ['خصم بالدقيقة', 'مقبول بدون خصم'];
 const DEC = {
   ot: ['لم يُقرر', 'معتمد', 'مرفوض'],
-  sh: ['حسب الإعداد', 'مقبول بدون خصم', 'خصم بالدقيقة', 'خصم ربع يوم', 'خصم نص يوم', 'خصم يوم'],
-  miss: ['لم يُقرر', 'حضور كامل', 'نص يوم غياب', 'غياب'],
-  abs: ['لم يُقرر', 'غياب بخصم', 'بدون خصم (راحة أو إذن)']
+  sh: ['حسب الإعداد', 'مقبول بدون خصم', 'خصم بالدقيقة', 'خصم ربع يوم', 'خصم نص يوم', 'خصم يوم', 'خصم من رصيد الإجازات'],
+  miss: ['لم يُقرر', 'حضور كامل', 'نص يوم غياب', 'غياب', 'نص يوم من رصيد الإجازات'],
+  abs: ['لم يُقرر', 'غياب بخصم', 'بدون خصم (راحة أو إذن)', 'خصم من رصيد الإجازات']
 };
 const DEC_LBL = {ot: 'إضافي', sh: 'وقت أقل', miss: 'بصمة ناقصة', abs: 'غياب'};
 const ATT_DEF = {pstart: 24, req: 8, miss: 8, off: 'الجمعة', absDeduct: 'نعم', otMode: OT_MODES[0], shMode: SH_MODES[0], shMin: 15, otMin: 30, w: 50, holidays: '', ignore: ''};
@@ -2316,6 +2391,10 @@ const CORE = (() => {
     for (const name of names) {
       const all = byName.get(name) || []; infer(all);
       const o = cfg.emp[name] || {}, req = +(o.req ?? cfg.req) || 0, off = o.off || cfg.off, man = (cfg.man || {})[name] || {};
+      // نظام تبادلي: X أيام شغل وبعدها Y أيام راحة بداية من تاريخ معين
+      const alt = o.alt && o.alt.from ? o.alt : null, cyc = alt ? (+alt.w || 1) + (+alt.r || 1) : 0;
+      const altRest = k => { if (!alt) return false; const n = Math.round((dms(k) - dms(alt.from)) / DAY); return ((n % cyc) + cyc) % cyc >= (+alt.w || 1); };
+      const isOffK = k => off.includes(wday(k)) || !!(cfg.hol && cfg.hol.has(k)) || altRest(k);
       for (const p of all) {
         const k = dkey(p.t), h = new Date(p.t).getUTCHours();
         p.tail = k === cfg.start && h < 6 && p.s === 'o';
@@ -2333,6 +2412,7 @@ const CORE = (() => {
       if (gc.length && last < addD(cfg.end, -4) && e === cfg.end) note.push(`آخر بصمة ${fmtD(last)} – لو ساب الشغل سجّل نهاية خدمته.`);
       if (gc.length && first > addD(cfg.start, 2) && s === cfg.start) note.push(`أول بصمة ${fmtD(first)}.`);
       if (o.custom) note.push(`الساعات المطلوبة ${req} يوميًا والإجازة الأسبوعية ${off.map(d => AR[d]).join(' و') || 'مفيش'}.`);
+      if (alt) note.push(`نظام ${alt.w || 1} يوم شغل و${alt.r || 1} يوم راحة من ${fmtD(alt.from)}.`);
       const {sh, dups} = pairUp(gc);
       const byd = new Map(), dn = new Map();
       const addN = (k, t) => { if (!dn.has(k)) dn.set(k, []); dn.get(k).push(t); };
@@ -2371,14 +2451,14 @@ const CORE = (() => {
       }
       // تعديلاتك اليدوية بتكسب
       for (const [k, x] of Object.entries(man)) { if (k < s || k > e) continue; rows.set(k, {v: x.v, note: '✎ معدّل يدوياً' + (x.note ? ': ' + x.note : ''), man: true}); }
-      for (const [k] of rows) if (off.includes(wday(k)) || (cfg.hol && cfg.hol.has(k))) { const r = rows.get(k); if (r.v.some(t => t != null)) { r.note = [r.note, `اشتغل يوم ${cfg.hol && cfg.hol.has(k) ? 'عطلة رسمية' : AR[wday(k)] + ' (إجازة أسبوعية)'}`].filter(Boolean).join(' · '); offW++; } }
+      for (const [k] of rows) if (isOffK(k)) { const r = rows.get(k); if (r.v.some(t => t != null)) { r.note = [r.note, `اشتغل يوم ${cfg.hol && cfg.hol.has(k) ? 'عطلة رسمية' : altRest(k) && !off.includes(wday(k)) ? 'راحته (نظام يوم ويوم)' : AR[wday(k)] + ' (إجازة أسبوعية)'}`].filter(Boolean).join(' · '); offW++; } }
       if (offW) note.push(`اشتغل ${offW} يوم في الإجازة الأسبوعية أو العطلات.`);
       const set = new Set();
-      for (let k = s; k <= e; k = addD(k, 1)) if (!off.includes(wday(k)) && !(cfg.hol && cfg.hol.has(k))) set.add(k);
+      for (let k = s; k <= e; k = addD(k, 1)) if (!isOffK(k)) set.add(k);
       for (const k of rows.keys()) set.add(k);
       const days = [...set].sort().map(k => {
         const r = rows.get(k) || {v: [null, null, null, null], note: ''};
-        const v = r.v, cnt = v.filter(x => x != null).length, isOff = off.includes(wday(k)) || !!(cfg.hol && cfg.hol.has(k));
+        const v = r.v, cnt = v.filter(x => x != null).length, isOff = isOffK(k);
         const p1 = v[0] != null && v[1] != null, c2 = (v[2] != null) + (v[3] != null);
         const lv = cnt === 0 && cfg.leave ? cfg.leave(name, k) : null;
         const status = cnt === 0 ? (lv ? 'إجازة' : 'غايب') : (p1 && c2 !== 1 ? 'حاضر' : 'بصمة ناقصة');
@@ -2388,16 +2468,21 @@ const CORE = (() => {
         const rq = req, ot = zero ? 0 : Math.max(0, r2(hrs - rq)), short = zero ? 0 : Math.max(0, r2(rq - hrs));
         return {k, wd: wday(k), v, cnt, status, hrs, ot, short, note: [r.note, lv ? 'إجازة ' + lv.type : ''].filter(Boolean).join(' · '), off: isOff, man: !!r.man, lt: lv ? lv.type : ''};
       });
+      // موظف بيشتغل عدد أيام محدد في الفترة (مثلاً 13 من 26): الأيام الزيادة عن العدد ده راحة مش غياب
+      const dq = +o.daysReq || 0;
+      if (dq) { const allDays = days.filter(d => !d.off).length; let allow = Math.max(0, allDays - dq);
+        for (const d of days) { if (!allow) break; if (!d.off && d.status === 'غايب') { d.status = 'راحة'; d.off = true; d.note = [d.note, `راحة (نظامه ${dq} يوم في الفترة)`].filter(Boolean).join(' · '); allow--; } } }
+      if (dq) note.push(`نظامه ${dq} يوم شغل في الفترة.`);
       const work = days.filter(d => !d.off).length, absent = days.filter(d => d.status === 'غايب').length, leave = days.filter(d => d.status === 'إجازة').length;
-      const attended = days.length - absent - leave, missing = days.filter(d => d.status === 'بصمة ناقصة').length;
-      const offWorked = days.filter(d => d.off && d.status !== 'غايب' && d.status !== 'إجازة').length;
+      const attended = days.length - absent - leave - days.filter(d => d.status === 'راحة').length, missing = days.filter(d => d.status === 'بصمة ناقصة').length;
+      const offWorked = days.filter(d => d.off && d.status !== 'غايب' && d.status !== 'إجازة' && d.status !== 'راحة').length;
       const hrs = days.reduce((a, d) => a + d.hrs, 0), ot = days.reduce((a, d) => a + d.ot, 0), short = days.reduce((a, d) => a + d.short, 0);
       const required = attended * req;
       const attP = work - leave > 0 ? Math.min(1, (attended - offWorked) / (work - leave)) : 0, compP = required ? Math.min(1, hrs / required) : 0;
       const enote = [];
       if (work <= 5) enote.push(`فترة شغل قصيرة (${work} أيام) – التقييم مش دقيق`);
       if ((attended - offWorked) / Math.max(work - leave, 1) < 0.5) enote.push('حضوره أقل من النص – اتأكد لو دوامه جزئي');
-      emps.push({name, req, off, s, e, days, work, attended, absent, leave, missing, offWorked, hrs, required, ot, short, net: ot - short,
+      emps.push({name, req, off, alt, dq, s, e, days, work, attended, absent, leave, missing, offWorked, hrs, required, ot, short, net: ot - short,
         attP, compP, avg: attended ? hrs / attended : 0, shortDays: days.filter(d => d.short >= 1).length, note: note.join(' '), enote: enote.join(' · '), custom: !!o.custom});
       for (const d of days) if (d.note && d.note !== 'دوام على فترتين') flags.push({name, k: d.k, status: d.status, hrs: d.hrs, note: d.note});
     }
@@ -2439,10 +2524,10 @@ const CORE = (() => {
       const ws = wb.addWorksheet(em.sheet, {views: [view]}), n = em.days.length, LR = FR + n - 1;
       const rng = c => `${c}${FR}:${c}${LR}`, offN = em.off.map(d => AR[d]);
       ws.mergeCells('A1:L1'); Object.assign(ws.getCell('A1'), {value: `${cfg.clinic || ''} – كشف حضور وانصراف – ${em.name}`, font: F.t, alignment: ctr}); logoAt(ws, 12);
-      ws.mergeCells('A2:M2'); Object.assign(ws.getCell('A2'), {value: `الفترة: من ${fmtD(em.s)} إلى ${fmtD(em.e)}  (${offN.join(' و') || 'مفيش'} إجازة أسبوعية)`, font: F.n, alignment: ctr});
-      const cntWork = offN.length ? 'COUNTIFS(' + offN.map(x => `${rng('B')},"<>${x}"`).join(',') + ')' : `COUNT(${rng('A')})`;
-      const cntOff = offN.length ? offN.map(x => `COUNTIFS(${rng('B')},"${x}",${rng('H')},"<>غايب")`).join('+') : '0';
-      const left = [['أيام العمل في الفترة (من غير الإجازة الأسبوعية)', cntWork, em.work], ['أيام الحضور', `COUNT(${rng('A')})-C6-COUNTIF(${rng('H')},"إجازة")`, em.attended],
+      ws.mergeCells('A2:M2'); Object.assign(ws.getCell('A2'), {value: `الفترة: من ${fmtD(em.s)} إلى ${fmtD(em.e)}  (${offN.join(' و') || 'مفيش'} إجازة أسبوعية${em.dq ? ` · نظامه ${em.dq} يوم شغل في الفترة` : ''})`, font: F.n, alignment: ctr});
+      const cntWork = em.alt || em.dq ? String(em.work) : offN.length ? 'COUNTIFS(' + offN.map(x => `${rng('B')},"<>${x}"`).join(',') + ')' : `COUNT(${rng('A')})`;
+      const cntOff = em.alt || em.dq ? String(em.offWorked) : offN.length ? offN.map(x => `COUNTIFS(${rng('B')},"${x}",${rng('H')},"<>غايب")`).join('+') : '0';
+      const left = [['أيام العمل في الفترة (من غير الإجازة الأسبوعية)', cntWork, em.work], ['أيام الحضور', `COUNT(${rng('A')})-C6-COUNTIF(${rng('H')},"إجازة")-COUNTIF(${rng('H')},"راحة")`, em.attended],
         ['أيام الغياب', `COUNTIF(${rng('H')},"غايب")`, em.absent], ['أيام بصمة ناقصة', `COUNTIF(${rng('H')},"بصمة ناقصة")`, em.missing], ['أيام اشتغل فيها يوم إجازة', cntOff, em.offWorked]];
       const right = [['إجمالي ساعات الشغل', `SUM(${rng('I')})/24`, em.hrs / 24, HM], ['الساعات المطلوبة (أيام الحضور × الساعات اليومية)', `C5*${REQ}/24`, em.required / 24, HM],
         ['إجمالي الوقت الإضافي', `SUM(${rng('K')})`, em.ot / 24, HM], ['إجمالي الوقت الأقل', `SUM(${rng('L')})`, em.short / 24, HM],
@@ -2460,13 +2545,13 @@ const CORE = (() => {
         put(ws, 'B' + r, fx(`CHOOSE(WEEKDAY(A${r},1),"الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت")`, AR[d.wd]));
         d.v.forEach((t, j) => put(ws, String.fromCharCode(67 + j) + r, t == null ? null : tfrac(t), F.i, null, 'h:mm AM/PM'));
         put(ws, 'G' + r, fx(`COUNT(C${r}:F${r})`, d.cnt), F.n, null, '0');
-        if (d.status === 'إجازة') put(ws, 'H' + r, 'إجازة', F.b);
+        if (d.status === 'إجازة' || d.status === 'راحة') put(ws, 'H' + r, d.status, F.b);
         else put(ws, 'H' + r, fx(`IF(G${r}=0,"غايب",IF(AND(COUNT(C${r}:D${r})=2,OR(COUNT(E${r}:F${r})=0,COUNT(E${r}:F${r})=2)),"حاضر","بصمة ناقصة"))`, d.status), F.b);
-        put(ws, 'I' + r, fx(`IF(OR(H${r}="غايب",H${r}="إجازة"),0,IF(H${r}="حاضر",ROUND((MOD(D${r}-C${r},1)+IF(COUNT(E${r}:F${r})=2,MOD(F${r}-E${r},1),0))*24,2),${DEF}))`, d.hrs), F.n, null, '0.00');
+        put(ws, 'I' + r, fx(`IF(OR(H${r}="غايب",H${r}="إجازة",H${r}="راحة"),0,IF(H${r}="حاضر",ROUND((MOD(D${r}-C${r},1)+IF(COUNT(E${r}:F${r})=2,MOD(F${r}-E${r},1),0))*24,2),${DEF}))`, d.hrs), F.n, null, '0.00');
         put(ws, 'J' + r, fx(`I${r}/24`, d.hrs / 24), F.n, null, HM);
         const rq = REQ;
-        put(ws, 'K' + r, fx(`IF(OR(H${r}="غايب",H${r}="إجازة"),0,MAX(0,ROUND(I${r}-${rq},2))/24)`, d.ot / 24), F.n, null, '[h]:mm;-[h]:mm;"-"');
-        put(ws, 'L' + r, fx(`IF(OR(H${r}="غايب",H${r}="إجازة"),0,MAX(0,ROUND(${rq}-I${r},2))/24)`, d.short / 24), F.n, null, '[h]:mm;-[h]:mm;"-"');
+        put(ws, 'K' + r, fx(`IF(OR(H${r}="غايب",H${r}="إجازة",H${r}="راحة"),0,MAX(0,ROUND(I${r}-${rq},2))/24)`, d.ot / 24), F.n, null, '[h]:mm;-[h]:mm;"-"');
+        put(ws, 'L' + r, fx(`IF(OR(H${r}="غايب",H${r}="إجازة",H${r}="راحة"),0,MAX(0,ROUND(${rq}-I${r},2))/24)`, d.short / 24), F.n, null, '[h]:mm;-[h]:mm;"-"');
         put(ws, 'M' + r, d.note || null, F.n, null, null, rgt);
         if (d.note) ws.getRow(r).height = d.note.length > 55 ? 28 : 16;
       });
@@ -2551,14 +2636,14 @@ const attUname = (() => { let cache = null, sig = ''; return () => { const s = D
 const ATTRUN = {sig: '', R: null};
 function attRun(y, m) {
   const key = attKey(y, m), doc = ATT[key], cfg0 = attCfg(), P0 = attPeriod(y, m);
-  const sig = key + '|' + (doc ? (doc.at || '') + JSON.stringify(doc.man || {}) + JSON.stringify(doc.pay || {}) + JSON.stringify(doc.dec || {}) : '-') + JSON.stringify(cfg0) + D.emps.map(e => [e.id, e.name, e.reqH, e.offD, e.hire, e.end, e.attOff].join(',')).join(';') + D.lv.length + '|' + D.plan.length + (D.asof || '');
+  const sig = key + '|' + (doc ? (doc.at || '') + JSON.stringify(doc.man || {}) + JSON.stringify(doc.pay || {}) + JSON.stringify(doc.dec || {}) : '-') + JSON.stringify(cfg0) + D.emps.map(e => [e.id, e.name, e.reqH, e.offD, e.hire, e.end, e.attOff, e.daysReq].join(',')).join(';') + D.lv.length + '|' + D.plan.length + (D.asof || '');
   if (ATTRUN.sig === sig) return ATTRUN.R;
   const U = attUname(), P = [], byName = {};
   for (const e of D.emps) byName[U[e.id]] = e;
   for (const p of (doc && doc.punches) || []) { const e = empById[p.i]; if (!e || attExempt(e)) continue; P.push({name: U[e.id], id: e.id, fp: p.f || '', t: p.t, raw: p.s || '', exc: p.x || ''}); }
   P.sort((a, b) => a.name.localeCompare(b.name) || a.t - b.t);
   const emp = {}, man = {};
-  for (const e of D.emps) { if (attExempt(e)) continue; const n = U[e.id], custom = (e.reqH != null && e.reqH !== '') || !!e.offD; emp[n] = {req: empReq(e), off: empOff(e), custom, hire: e.hire || null, end: e.end || null}; }
+  for (const e of D.emps) { if (attExempt(e)) continue; const n = U[e.id], custom = (e.reqH != null && e.reqH !== '') || !!e.offD || !!+e.daysReq; emp[n] = {req: empReq(e), off: empOff(e), custom, hire: e.hire || null, end: e.end || null, daysReq: +e.daysReq || 0}; }
   for (const [k, x] of Object.entries((doc && doc.man) || {})) { const [id, d] = k.split('|'), e = empById[id]; if (!e) continue; const n = U[e.id]; (man[n] = man[n] || {})[d] = {v: (x.v || []).map((mm, j, arr) => { if (mm == null || mm === '') return null; let t = CORE.dms(d) + tmin(mm) * 60e3; const prev = arr.slice(0, j).filter(z => z != null && z !== '').pop(); if (prev != null && tmin(mm) < tmin(prev)) t += 864e5; return t; }), note: x.note || ''}; }
   const R = CORE.compute(P, {start: P0.from, end: P0.to, req: +cfg0.req || 8, miss: +cfg0.miss || 0, off: weekendDays(), w: (+cfg0.w || 50) / 100, emp, man, hol: holidaySet(), clinic: S.clinic || '',
     leave: (n, k) => { const e = byName[n]; return e ? onLeaveOn(e, k) : null; }, label: `فترة ${MONTHS[m - 1]} ${y} (${periodTxt(y, m)})`});
@@ -2572,10 +2657,11 @@ function attDecide(em, doc, cfg) {
   let absD = 0, shD = 0, otH = 0, pend = 0;
   for (const d of em.days) {
     const dc = dec[em.id + '|' + d.k] || {}; d.dc = dc; d.iss = []; d.ded = 0; d.otPay = 0;
-    if (d.status === 'غايب') { d.iss.push('abs'); const v = dc.abs && dc.abs !== DEC.abs[0] ? dc.abs : null; if (!v) pend++; if (cfg.absDeduct === 'نعم' && v !== DEC.abs[2]) { d.ded += 1; absD += 1; } }
-    else if (d.status === 'بصمة ناقصة') { d.iss.push('miss'); const v = dc.miss && dc.miss !== DEC.miss[0] ? dc.miss : null; if (!v) pend++; const x = v === 'غياب' ? 1 : v === 'نص يوم غياب' ? 0.5 : 0; d.ded += x; absD += x; }
+    if (d.status === 'غايب') { d.iss.push('abs'); const v = dc.abs && dc.abs !== DEC.abs[0] ? dc.abs : null; if (!v) pend++; if (cfg.absDeduct === 'نعم' && v !== DEC.abs[2] && v !== DEC.abs[3]) { d.ded += 1; absD += 1; } }
+    else if (d.status === 'بصمة ناقصة') { d.iss.push('miss'); const v = dc.miss && dc.miss !== DEC.miss[0] ? dc.miss : null; if (!v) pend++; const x = v === 'غياب' ? 1 : v === 'نص يوم غياب' ? 0.5 : 0; d.ded += x; absD += x; if (v === DEC.miss[4]) d.lvDed = 0.5; }
     if (d.short > shMin && d.status === 'حاضر') { d.iss.push('sh'); const v = dc.sh && dc.sh !== DEC.sh[0] ? dc.sh : cfg.shMode;
-      const x = v === 'مقبول بدون خصم' ? 0 : v === 'خصم ربع يوم' ? 0.25 : v === 'خصم نص يوم' ? 0.5 : v === 'خصم يوم' ? 1 : d.short / (em.req || 8); d.ded += x; shD += x; }
+      if (v === DEC.sh[6]) d.lvDed = r2(d.short / (em.req || 8));
+      const x = v === 'مقبول بدون خصم' || v === DEC.sh[6] ? 0 : v === 'خصم ربع يوم' ? 0.25 : v === 'خصم نص يوم' ? 0.5 : v === 'خصم يوم' ? 1 : d.short / (em.req || 8); d.ded += x; shD += x; }
     if (d.ot * 60 >= (+cfg.otMin || 0) && d.ot > 0 && d.status !== 'غايب') { d.iss.push('ot'); const v = dc.ot && dc.ot !== DEC.ot[0] ? dc.ot : null; if (!v && !otAuto) pend++; if (v === 'معتمد' || (otAuto && v !== 'مرفوض')) { d.otPay = d.ot; otH += d.ot; } }
   }
   em.dec = {abs: r3(absD), sh: r3(shD), ot: r2(otH), pend};
@@ -2590,7 +2676,8 @@ function attCalc(e, y, m) {
   const R = attRun(y, m), em = R.emps.find(x => x.id === e.id), doc = ATT[attKey(y, m)];
   if (!em) return {has: false, absDays: 0, lateDays: 0, othrs: 0, sum: {absent: 0, missing: 0, late: 0, early: 0, ot: 0, sched: 0, present: 0, leave: 0}, days: [], shift: ''};
   const pv = attPayOf(em, doc);
-  return {has: true, em, pay: pv, absDays: pv.abs, lateDays: pv.sh, othrs: pv.ot, days: em.days,
+  const sc = em.dq ? (S.wd || 26) / em.dq : 1; // اليوم عند اللي بيشتغل 13 يوم = الراتب ÷ 13
+  return {has: true, em, pay: pv, absDays: r3(pv.abs * sc), lateDays: r3(pv.sh * sc), othrs: pv.ot, days: em.days,
     sum: {absent: em.absent, missing: em.missing, leave: em.leave, sched: em.work, present: em.attended, late: em.short * 60, early: 0, ot: em.ot * 60}, shift: em.req + ' ساعات'};
 }
 const attNote = a => !a.em ? '' : [a.pay.abs ? `غياب ${num(a.pay.abs, 0)} يوم` : '', a.em.missing ? `بصمة ناقصة ${a.em.missing}` : '', a.pay.sh ? `خصم وقت أقل ${num(a.pay.sh, 2)} يوم` : '', a.pay.ot ? `إضافي ${hmTxt(a.pay.ot)} س` : ''].filter(Boolean).join('، ');
@@ -2693,7 +2780,25 @@ async function saveDec(key, items) {
   const dec = {...(doc.dec || {})};
   for (const [k, kind, val] of items) dec[k] = {...(dec[k] || {}), [kind]: val};
   ATT[key] = {...doc, dec}; render();
-  try { await io.db.doc('att/' + key).set({...doc, dec}); } catch (e) { io.note = writeErr(e); render(); }
+  try { await io.db.doc('att/' + key).set({...doc, dec}); await attLeaveSync(key, items); } catch (e) { io.note = writeErr(e); render(); }
+}
+/* «خصم من رصيد الإجازات»: الغياب يتسجل إجازة سنوية يوم، والنقص أو نص اليوم يتسجل تسوية بالسالب في رصيد الإجازات */
+async function attLeaveSync(key, items) {
+  const rel = items.filter(([, kind]) => ['abs', 'miss', 'sh'].includes(kind)); if (!rel.length) return;
+  const [y, m] = key.split('-').map(Number), R = attRun(y, m), dayOf = (id, d) => { const em = R.emps.find(x => x.id === +id); return em ? {em, d: em.days.find(z => z.k === d)} : null; };
+  const lvAdd = [], lvDel = new Set(), adjAdd = [], adjDel = new Set();
+  for (const [k, kind, val] of rel) {
+    const [id, d] = k.split('|'), tag = k + '|' + kind; lvDel.add(tag); adjDel.add(tag);
+    if (kind === 'abs' && val === DEC.abs[3]) lvAdd.push({k: rid(), id: +id, type: S.ltypes[0], from: d, to: d, days: 1, note: 'غياب من البصمة – خصم من رصيد الإجازات', att: tag});
+    else if ((kind === 'miss' && val === DEC.miss[4]) || (kind === 'sh' && val === DEC.sh[6])) { const x = dayOf(id, d), n = kind === 'miss' ? 0.5 : x && x.d ? r2(x.d.short / (x.em.req || 8)) : 0;
+      if (n) adjAdd.push({k: rid(), date: d, id: +id, kind: 'إجازات', days: -n, reason: (kind === 'miss' ? 'بصمة ناقصة' : `وقت أقل ${x && x.d ? hmTxt(x.d.short) : ''}`) + ` يوم ${dt(d)} – خصم من رصيد الإجازات (البصمة)`, att: tag}); }
+  }
+  await mutRows('lv', rows => { for (let i = rows.length - 1; i >= 0; i--) if (rows[i].att && lvDel.has(rows[i].att)) rows.splice(i, 1); rows.push(...lvAdd); });
+  await mutRows('adj', rows => { for (let i = rows.length - 1; i >= 0; i--) if (rows[i].att && adjDel.has(rows[i].att)) rows.splice(i, 1); rows.push(...adjAdd); });
+  if (lvAdd.length || adjAdd.length) { await logAudit('خصم من رصيد الإجازات (البصمة)', 'adj', MONTHS[m - 1] + ' ' + y, [...lvAdd.map(r => ({f: nameOf(r.id), o: '', n: 'إجازة سنوية ' + dt(r.from)})), ...adjAdd.map(r => ({f: nameOf(r.id), o: '', n: num(r.days, 2) + ' يوم ' + dt(r.date)}))]); await touch(); }
+}
+async function attUnLeave(id, d) {
+  const key = attKey(st.ay, st.am); await saveDec(key, [[id + '|' + d, 'abs', DEC.abs[0]]]); io.note = 'رجع اليوم غياب، والإجازة اتشالت من الرصيد.'; render();
 }
 function attBulk(kind, val, id) {
   const key = attKey(st.ay, st.am), R = attRun(st.ay, st.am), items = [];
@@ -2735,7 +2840,7 @@ const stPill = t => `<span class="pill ap-${esc(t).replace(/ /g, '-')}">${esc(t)
 R.att = function () {
   if (!st.ay) { const P0 = periodKeyOf(today).split('-').map(Number); st.ay = P0[0]; st.am = P0[1]; }
   const y = st.ay, m = st.am, key = attKey(y, m), doc = ATT[key], cfg = attCfg();
-  const edit = may('pay') || may('emps'), lk = isLocked(y, m), ok = doc && doc.ok, R0 = doc ? attRun(y, m) : null, E = R0 ? R0.emps : [];
+  const edit = may('att'), lk = isLocked(y, m), ok = doc && doc.ok, R0 = doc ? attRun(y, m) : null, E = R0 ? R0.emps : [];
   const ys = [...new Set([...Object.keys(ATT).map(k => +k.slice(0, 4)), new Date().getFullYear(), y])].sort();
   let imp = '';
   if (ATTIMP.res) {
@@ -2765,11 +2870,12 @@ R.att = function () {
   const by = new Map(); for (const f of (R0 ? R0.flags : [])) { if (!by.has(f.name)) by.set(f.name, []); by.get(f.name).push(f); }
   const notIn = doc ? D.emps.filter(e => !attExempt(e) && e.status === ACTIVE && !E.some(x => x.id === e.id)) : [];
   const chips = sel => D_ORDER.map(d => `<button type="button" class="chip" data-act="attoff:${d}" aria-pressed="${sel.includes(d)}"${edit ? '' : ' disabled'}>${DAYS_AR[d]}</button>`).join('');
-  const empRows = E.map(em => { const e = empById[em.id] || {}; const cust = (e.reqH != null && e.reqH !== '') || !!e.offD;
+  const empRows = E.map(em => { const e = empById[em.id] || {}; const cust = (e.reqH != null && e.reqH !== '') || !!e.offD || !!+e.daysReq;
     return `<div class="emp-row"><b>${esc(em.name)}</b><input type="number" min="0" max="24" step="0.5" data-attreq="${em.id}" placeholder="${esc(cfg.req)} ساعات" value="${cust && e.reqH != null ? esc(e.reqH) : ''}"${edit ? '' : ' disabled'}>
       <div class="days">${D_ORDER.map(d => `<button type="button" class="chip" data-act="attoffe:${em.id}:${d}" aria-pressed="${empOff(e).includes(d)}"${cust && edit ? '' : ' disabled style="opacity:.55"'}>${DAYS_AR[d]}</button>`).join('')}</div>
-      ${edit ? (cust ? `<button type="button" class="linkbtn" data-act="attcust:${em.id}:0">رجّعه للإعداد العام</button>` : `<button type="button" class="linkbtn" data-act="attcust:${em.id}:1">إعداد خاص</button>`) : ''}</div>`; }).join('');
-  return `<div class="row between"><h2>البصمة – الحضور والانصراف</h2><div class="row">${edit ? `<label class="btn filebtn">رفع ملف البصمة<input type="file" id="fpfile" accept=".xlsx,.xls,.csv" hidden></label>` : ''}${may('settings') || may('roles') ? '<button class="btn ghost" data-act="attcfg">إعدادات البصمة والرواتب</button>' : ''}</div></div>
+      ${edit ? (cust ? `<button type="button" class="linkbtn" data-act="attcust:${em.id}:0">رجّعه للإعداد العام</button>` : `<button type="button" class="linkbtn" data-act="attcust:${em.id}:1">إعداد خاص</button>`) : ''}
+      ${cust ? `<div class="altrow">أيام الشغل المطلوبة في الفترة <input type="number" min="1" max="31" data-attdq="${em.id}" value="${esc(e.daysReq || '')}" placeholder="كل الأيام"${edit ? '' : ' disabled'}> <small class="note">مثال: 13 لو بيشتغل 13 يوم من الـ ${em.work + (em.dq ? em.days.filter(d => d.status === 'راحة').length : 0)} – الباقي راحة مش غياب، والخصم بيبقى بيومه (الراتب ÷ العدد ده)</small></div>` : ''}</div>`; }).join('');
+  return `<div class="row between"><h2>البصمة – الحضور والانصراف</h2><div class="row">${edit ? `<label class="btn filebtn">رفع ملف البصمة<input type="file" id="fpfile" accept=".xlsx,.xls,.csv" hidden></label>` : ''}${may('att-cfg') ? '<button class="btn ghost" data-act="attcfg">إعدادات البصمة والرواتب</button>' : ''}</div></div>
     ${imp}
     ${st.attPrev ? attPreviewPanel(y, m) : ''}
     <div class="controls"><label for="ay">السنة<select id="ay" data-k="ay">${ys.map(v => opt(v, v, y)).join('')}</select></label><label for="am">فترة راتب<select id="am" data-k="am">${MONTHS.map((n, i) => opt(i + 1, n, m)).join('')}</select></label>
@@ -2785,7 +2891,7 @@ R.att = function () {
       ${edit && !lk ? (ok ? '<button class="btn ghost" data-act="attunok">إلغاء الاعتماد</button>' : '<button class="btn ghost" data-act="attok">اعتماد البصمة</button>') : ''}${may('pay') && !lk ? `<button class="btn${ok ? '' : ' ghost'}" data-act="attapply">تطبيق على كشف الرواتب</button>` : ''}</div></div>
       <div class="scroll">${table(H.map((h, i) => [h, i > 0 && i < 9 ? 1 : 0]), rowsH, `<tr><td><b>الإجمالي</b></td><td class="n">${S1(e => e.attended - e.offWorked)} / ${S1(e => e.work - e.leave)}</td><td class="n">${S1(e => e.absent)}</td><td class="n">${S1(e => e.missing)}</td><td class="n">${hmTxt(S1(e => e.hrs))}</td><td class="n">${hmTxt(S1(e => e.required))}</td><td class="n">${hmTxt(S1(e => e.ot))}</td><td class="n">${hmTxt(S1(e => e.short))}</td><td class="n">${hmTxt(S1(e => e.ot - e.short))}</td><td></td><td class="n">${S1(e => e.dec.pend) || '✓'}</td><td class="n">${num(sum(pays, x => x.pv.abs), 2)}</td><td class="n">${num(sum(pays, x => x.pv.ot), 2)}</td><td class="n">${num(sum(pays, x => x.pv.sh), 2)}</td><td></td></tr>`)}</div>
       <p class="note">دوس على اسم الموظف علشان تشوف أيامه، ولكل يوم فيه غياب أو بصمة ناقصة أو إضافي أو وقت أقل قرار تختاره. الأعمدة «خصم غياب» و«إضافي يُصرف» و«خصم وقت أقل» هي اللي بتنزل في الراتب، ومحسوبة من قراراتك، وتقدر تكتب الإجمالي بنفسك (الخانة بتتلوّن). الإضافي (${esc(cfg.otMin)} دقيقة فأكتر في اليوم) ${cfg.otMode === OT_MODES[0] ? 'مش بيتصرف إلا اللي تعتمده' : 'بيتصرف إلا اللي ترفضه'}، والوقت الأقل (أكتر من ${esc(cfg.shMin)} دقيقة) «حسب الإعداد» = ${esc(cfg.shMode)}.</p>
-      ${edit && !ok ? `<div class="row wrap"><span class="note">قرار لكل الموظفين:</span><button class="mini" data-act="attbulk:ot:معتمد">اعتماد كل الإضافي</button><button class="mini" data-act="attbulk:ot:مرفوض">رفض كل الإضافي</button><button class="mini" data-act="attbulk:abs:غياب بخصم">كل الغياب = خصم</button><button class="mini" data-act="attbulk:miss:حضور كامل">كل البصمات الناقصة = حضور</button><button class="mini" data-act="attbulk:sh:مقبول بدون خصم">قبول كل الوقت الأقل</button></div>` : ''}
+      ${edit && !ok ? `<div class="row wrap"><span class="note">قرار لكل الموظفين:</span><button class="mini" data-act="attbulk:ot:معتمد">اعتماد كل الإضافي</button><button class="mini" data-act="attbulk:ot:مرفوض">رفض كل الإضافي</button><button class="mini" data-act="attbulk:abs:غياب بخصم">كل الغياب = خصم</button><button class="mini" data-act="attbulk:abs:خصم من رصيد الإجازات">كل الغياب = من رصيد الإجازات</button><button class="mini" data-act="attbulk:miss:حضور كامل">كل البصمات الناقصة = حضور</button><button class="mini" data-act="attbulk:sh:مقبول بدون خصم">قبول كل الوقت الأقل</button></div>` : ''}
       ${notIn.length ? `<p class="msg warn">موظفين على رأس العمل ومش في البصمة: ${notIn.map(e => esc(e.name)).join('، ')}. لو مش بيبصموا علّمهم «مستثنى من البصمة» من «الموظفين» ← تعديل.</p>` : ''}</div>
     ${by.size ? `<h3 style="margin-top:22px">حاجات تتراجع</h3><div class="flags">${[...by].map(([n, l]) => `<div class="fl"><h4>${esc(n)}</h4><ul>${l.map(f => `<li><b>${dt(f.k).slice(0, 5)}</b> · ${esc(f.note)}${f.status === 'بصمة ناقصة' ? ` (اتحسب ${f.hrs} ساعات)` : ''}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}` : (ATTIMP.res ? '' : '<div class="panel"><p class="empty">ارفع ملف البصمة زي ما بيطلع من الجهاز من زرار «رفع ملف البصمة».</p></div>')}
     ${D.emps.some(attExempt) ? `<p class="note">مستثنيين من البصمة: ${D.emps.filter(attExempt).map(e => esc(e.name)).join('، ')}.</p>` : ''}`;
@@ -2796,11 +2902,11 @@ function decSel(key, em, d, kind, dis) {
 }
 function attDetail(em, edit) {
   const t = ms => ms == null ? '' : CORE.fmtT(ms), key = attKey(st.ay, st.am);
-  const bulk = edit ? `<div class="row wrap" style="margin:6px 0"><span class="note">لكل أيام ${esc(em.name)}:</span><button class="mini" data-act="attbulk:ot:معتمد:${em.id}">اعتماد الإضافي</button><button class="mini" data-act="attbulk:ot:مرفوض:${em.id}">رفض الإضافي</button><button class="mini" data-act="attbulk:abs:غياب بخصم:${em.id}">الغياب = خصم</button><button class="mini" data-act="attbulk:abs:بدون خصم (راحة أو إذن):${em.id}">الغياب = بدون خصم</button><button class="mini" data-act="attbulk:miss:حضور كامل:${em.id}">البصمة الناقصة = حضور</button><button class="mini" data-act="attbulk:sh:مقبول بدون خصم:${em.id}">قبول الوقت الأقل</button></div>` : '';
+  const bulk = edit ? `<div class="row wrap" style="margin:6px 0"><span class="note">لكل أيام ${esc(em.name)}:</span><button class="mini" data-act="attbulk:ot:معتمد:${em.id}">اعتماد الإضافي</button><button class="mini" data-act="attbulk:ot:مرفوض:${em.id}">رفض الإضافي</button><button class="mini" data-act="attbulk:abs:غياب بخصم:${em.id}">الغياب = خصم</button><button class="mini" data-act="attbulk:abs:بدون خصم (راحة أو إذن):${em.id}">الغياب = بدون خصم</button><button class="mini" data-act="attbulk:abs:خصم من رصيد الإجازات:${em.id}">الغياب = من رصيد الإجازات</button><button class="mini" data-act="attbulk:miss:حضور كامل:${em.id}">البصمة الناقصة = حضور</button><button class="mini" data-act="attbulk:sh:مقبول بدون خصم:${em.id}">قبول الوقت الأقل</button></div>` : '';
   return `<div class="det-in"><div class="note">الفترة من ${dt(em.s)} إلى ${dt(em.e)} · ${em.req} ساعات في اليوم · الإجازة ${em.off.map(d => DAYS_AR[d]).join(' و') || 'مفيش'} · متوسط اليوم ${em.avg.toFixed(2)} ساعة · خصم ${num(em.dec.abs + em.dec.sh, 2)} يوم · إضافي معتمد ${hmTxt(em.dec.ot)}</div>${bulk}<div class="scroll"><table><thead><tr>
     <th>التاريخ</th><th>اليوم</th><th>دخول 1</th><th>خروج 1</th><th>دخول 2</th><th>خروج 2</th><th>الحالة</th><th>الساعات</th><th>إضافي</th><th>أقل</th><th>قرارك</th><th>خصم (يوم)</th><th>ملاحظات</th><th></th></tr></thead><tbody>
     ${em.days.map(d => `<tr class="${d.status === 'غايب' ? 'att-bad' : d.status === 'بصمة ناقصة' ? 'att-warn' : ''}">${td(dt(d.k))}${td(DAYS_AR[d.wd])}${d.v.map(x => `<td class="n">${t(x)}</td>`).join('')}<td>${stPill(d.status)}</td><td class="n">${hmTxt(d.hrs)}</td><td class="n up">${d.ot ? (d.otPay ? '<b>' + hmTxt(d.ot) + '</b>' : '<s>' + hmTxt(d.ot) + '</s>') : '–'}</td><td class="n neg">${d.short ? hmTxt(d.short) : '–'}</td>
-      <td class="decs">${d.iss.map(k => decSel(key, em, d, k, !edit)).join('')}</td><td class="n">${d.ded ? num(r3(d.ded), 2) : '–'}</td><td style="white-space:normal;min-width:180px;font-size:13px">${esc(d.note)}</td><td class="acts">${edit ? `<button class="mini" data-act="attday:${em.id}:${d.k}">تعديل</button>` : ''}</td></tr>`).join('')}
+      <td class="decs">${d.iss.map(k => decSel(key, em, d, k, !edit)).join('')}</td><td class="n">${d.ded ? num(r3(d.ded), 2) : d.lvDed ? `<small>${num(d.lvDed, 2)} من الرصيد</small>` : '–'}</td><td style="white-space:normal;min-width:180px;font-size:13px">${esc(d.note)}</td><td class="acts">${edit && d.status === 'إجازة' && D.lv.some(l => l.att === em.id + '|' + d.k + '|abs') ? `<button class="mini" data-act="attunlv:${em.id}:${d.k}" title="يلغي الخصم من رصيد الإجازات">رجّعه غياب</button>` : ''}${edit ? `<button class="mini" data-act="attday:${em.id}:${d.k}">تعديل</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div><p class="note">الإضافي المشطوب = مش معتمد ومش هيتصرف.</p></div>`;
 }
 
@@ -3304,7 +3410,7 @@ const DICT = {
   'حفظ': 'Save', 'جاري الحفظ…': 'Saving…', 'إلغاء': 'Cancel', 'لا توجد بيانات': 'No data',
   'طلب إجازة': 'Leave request', 'نوع الإجازة': 'Leave type', 'من تاريخ': 'From date', 'إلى تاريخ': 'To date', 'عدد الأيام (بدون الجمعة – تقدر تعدّلها)': 'Number of days (Fridays excluded – you can edit)', 'السبب / ملاحظات': 'Reason / notes',
   'الرقم السري الحالي': 'Current PIN', 'الرقم السري الجديد': 'New PIN', 'تأكيد الرقم السري الجديد': 'Confirm new PIN',
-  'تم إرسال طلب الإجازة للمدير. تابع حالته من «إجازاتي».': 'Your leave request was sent to the manager. Track it under "My leave".', 'تم تغيير الرقم السري.': 'Your PIN was changed.', 'تم إلغاء الطلب.': 'Request cancelled.',
+  'تم إرسال طلب الإجازة للمدير. تابع حالته من «إجازاتي».': 'Your leave request was sent to the manager. Track it under "My leave".', 'تم إرسال طلب الإجازة لرئيسك المباشر. تابع حالته من «إجازاتي».': 'Your leave request was sent to your line manager. Track it under "My leave".', 'تمت الموافقة، والطلب راح للاعتماد النهائي.': 'Approved and sent for final approval.', 'تم رفض الطلب.': 'Request rejected.', 'تم تغيير الرقم السري.': 'Your PIN was changed.', 'تم إلغاء الطلب.': 'Request cancelled.',
   'تاريخ النهاية قبل تاريخ البداية.': 'The end date is before the start date.', 'سجل الدخول مرة أخرى.': 'Please sign in again.',
   'الرقم السري الجديد يجب أن يكون 6 أرقام أو أحرف على الأقل.': 'The new PIN must be at least 6 digits or characters.', 'الرقم السري الجديد وتأكيده غير متطابقين.': 'The new PIN and its confirmation do not match.',
   // شاشة الدخول
@@ -3316,7 +3422,7 @@ const DICT = {
   'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.': 'Too many attempts. Please wait and try again.',
   // قيم البيانات
   'سنوية': 'Annual', 'مرضية': 'Sick', 'بدون راتب': 'Unpaid', 'طارئة': 'Emergency', 'أمومة': 'Maternity', 'أخرى': 'Other', 'تمت': 'Taken',
-  'معتمد': 'Approved', 'مخطط': 'Planned', 'ملغي': 'Cancelled', 'مرفوض': 'Rejected', 'بانتظار المدير': 'Awaiting manager', 'بانتظار الموارد البشرية': 'Awaiting HR', 'تم الدفع': 'Paid', 'بانتظار الاعتماد': 'Awaiting approval', 'مسودة': 'Draft',
+  'معتمد': 'Approved', 'مخطط': 'Planned', 'ملغي': 'Cancelled', 'مرفوض': 'Rejected', 'بانتظار المدير': 'Awaiting manager', 'بانتظار الرئيس المباشر': 'Awaiting line manager', 'بانتظار المحاسب': 'Awaiting final approval', 'فريقي': 'My team', 'طلبات محتاجة موافقتك': 'Requests awaiting your approval', 'موافقة': 'Approve', 'رفض': 'Reject', 'مفيش طلبات مستنية 👍': 'No pending requests 👍', 'موافقتك بتبعت الطلب للاعتماد النهائي، وبعدها الإجازة بتتسجل لوحدها.': 'Your approval sends the request for final approval; the leave is then recorded automatically.', 'طلبات سابقة': 'Previous requests', 'أعضاء الفريق': 'Team members', 'رصيد الإجازات': 'Leave balance', 'إجازات حالية وقادمة': 'Current & upcoming leave', 'بانتظار الموارد البشرية': 'Awaiting HR', 'تم الدفع': 'Paid', 'بانتظار الاعتماد': 'Awaiting approval', 'مسودة': 'Draft',
   'ساري': 'Valid', 'منتهي': 'Expired', 'ينتهي قريباً': 'Expiring soon', 'غير مسجل': 'Not recorded',
   'البطاقة المدنية': 'Civil ID', 'جواز السفر': 'Passport', 'الإقامة': 'Residence permit', 'عقد العمل': 'Employment contract', 'ترخيص مزاولة المهنة': 'Practising licence', 'الشهادة الصحية': 'Health certificate',
   'الأطباء': 'Doctors', 'التمريض': 'Nursing', 'الاستقبال': 'Reception', 'التجميل': 'Aesthetics', 'الخدمات': 'Services',
@@ -3354,7 +3460,8 @@ function applyAuthLang() {
    ===================================================================== */
 const STAFF_DOMAIN = 'staff.fnclinic.app';
 const PORTAL = {d: null, reqs: [], emp: null, uid: null, ready: false, err: false, y: 0, cy: new Date().getFullYear()};
-const PVIEWS = [['home', 'الرئيسية'], ['salary', 'رواتبي'], ['leaves', 'إجازاتي'], ['me', 'بياناتي']];
+const PVIEWS0 = [['home', 'الرئيسية'], ['salary', 'رواتبي'], ['leaves', 'إجازاتي'], ['me', 'بياناتي']];
+const pviews = () => PORTAL.d && PORTAL.d.team && PORTAL.d.team.length ? [...PVIEWS0.slice(0, 3), ['team', 'فريقي'], PVIEWS0[3]] : PVIEWS0;
 let STAFF = {}, LOGIN = {}, STAFF_READY = false, staffTimer = null, staffBusy = false;
 
 /* ---------- 1. تجهيز ملف كل موظف (يعمل في متصفح الإدارة بعد أي تعديل) ---------- */
@@ -3369,7 +3476,13 @@ function buildStaffDoc(e) {
   const A = typeof absenceData === 'function' ? absenceData(e) : null;
   const hist = D.hist.filter(h => h.id === e.id).sort((a, c) => (a.eff || '').localeCompare(c.eff || ''))
     .map(h => ({eff: h.eff || null, total: rr((+h.basic || 0) + (+h.house || 0) + (+h.trans || 0) + (+h.other || 0))}));
+  const PM = permMap(), tReq = PM['team-req'].includes('رئيس مباشر'), tLv = PM['team-lv'].includes('رئيس مباشر');
+  const teamE = (tReq || tLv) ? D.emps.filter(x => x.status === ACTIVE && String(x.mgr) === String(e.id) && x.id !== e.id) : [];
+  const team = teamE.map(x => ({id: x.id, name: x.name || '', job: x.job || '', ...(tLv ? {lbal: rr((BAL[x.id] || balance(x)).lbal),
+    lv: [...D.lv.filter(l => l.id === x.id && l.to && l.to >= addDay(today, -30)).map(l => ({type: l.type, from: l.from || null, to: l.to || null, days: rr(l.days), st: 'تمت'})),
+      ...D.plan.filter(q => q.id === x.id && q.status === 'معتمد' && q.to && q.to >= today).map(q => ({type: q.type, from: q.from || null, to: q.to || null, days: rr(q.days), st: 'معتمد'}))].sort((a, c) => (a.from || '').localeCompare(c.from || ''))} : {})}));
   return {
+    mgr: reqMgr(e.id), team, tperm: {req: tReq, lv: tLv},
     v: 1, clinic: S.clinic || 'FN Clinic', currency: S.currency || 'د.ك', ltypes: LTYPES(), ldays: S.ldays || 30, alert: S.alert || 60,
     emp: {id: e.id, name: e.name || '', job: e.job || '', dept: e.dept || '', nat: e.nat || '', hire: e.hire || null, status: e.status || '', end: e.end || null,
       bank: e.bank || '', ibanTail: e.iban ? String(e.iban).slice(-4) : '', basic: rr(e.basic), house: rr(e.house), trans: rr(e.trans), other: rr(e.other), total: rr(total)},
@@ -3466,10 +3579,14 @@ async function resolveLogin(raw) {
 /* ---------- 4. تشغيل البوابة بعد دخول الموظف ---------- */
 function startPortal(fbUser, emp) {
   io.mode = 'portal'; io.msg = 'جاري تحميل ملفك…';
-  Object.assign(PORTAL, {d: null, reqs: [], emp: Number(emp), uid: fbUser.uid, ready: false, err: false, y: 0});
+  Object.assign(PORTAL, {d: null, reqs: [], treqs: [], tsub: false, emp: Number(emp), uid: fbUser.uid, ready: false, err: false, y: 0});
   render();
   unsubs.push(io.db.doc('staff/' + Number(emp)).onSnapshot(s => {
     PORTAL.d = s.exists ? s.data() : null; PORTAL.ready = true; PORTAL.err = false; io.offline = false;
+    if (PORTAL.d && PORTAL.d.team && PORTAL.d.team.length && PORTAL.d.tperm && PORTAL.d.tperm.req && !PORTAL.tsub) {
+      PORTAL.tsub = true;
+      unsubs.push(io.db.collection('requests').where('mgr', '==', Number(emp)).onSnapshot(q => { PORTAL.treqs = q.docs.map(d => ({...d.data(), k: d.id})).sort((a, b) => (b.at || '').localeCompare(a.at || '')); render(); }, () => { PORTAL.treqs = null; }));
+    }
     if (PORTAL.d) { S = {...S, clinic: PORTAL.d.clinic, currency: PORTAL.d.currency, ltypes: PORTAL.d.ltypes, ldays: PORTAL.d.ldays, alert: PORTAL.d.alert}; CUR = PORTAL.d.currency; NAMES[fbUser.uid] = PORTAL.d.emp.name; }
     render();
   }, () => { PORTAL.ready = true; PORTAL.err = true; render(); }));
@@ -3505,7 +3622,7 @@ function pNotReady() {
 PV.home = function () {
   const d = PORTAL.d, e = d.emp, b = d.bal, last = d.pays[0];
   const next = d.plan.filter(p => p.to && p.to >= today && ['معتمد', 'مخطط'].includes(p.status))[0];
-  const pend = PORTAL.reqs.filter(r => ['بانتظار المدير', 'بانتظار الموارد البشرية'].includes(r.status)).length;
+  const pend = PORTAL.reqs.filter(r => ['بانتظار المدير', 'بانتظار الموارد البشرية', 'بانتظار الرئيس المباشر', 'بانتظار المحاسب'].includes(r.status)).length;
   const docAl = d.docs.map(x => ({...x, ...pDocState(x)})).filter(x => ['منتهي', 'ينتهي قريباً'].includes(x.s));
   const bars = d.pays.slice(0, 12).reverse(), mx = Math.max(1, ...bars.map(p => p.net));
   const en = ENG();
@@ -3545,7 +3662,7 @@ function yearCal(Y) {
   const add = (from, to, cls, label) => { if (from && to) marks.push({a: day(from), b: day(to), cls, label}); };
   d.lv.forEach(l => add(l.from, l.to, l.type === 'سنوية' || l.type === (d.ltypes || [])[0] ? 'c-an' : l.type === 'مرضية' ? 'c-sk' : l.type === 'بدون راتب' ? 'c-up' : 'c-ot', L(l.type) + ' (' + L('تمت') + ')'));
   d.plan.forEach(p => add(p.from, p.to, p.status === 'معتمد' ? 'c-ap' : p.status === 'تمت' ? 'c-an' : 'c-pl', L(p.type) + ' – ' + L(p.status)));
-  PORTAL.reqs.filter(r => ['بانتظار المدير', 'بانتظار الموارد البشرية'].includes(r.status)).forEach(r => add(r.from, r.to, 'c-rq', L('طلب') + ' ' + L(r.type) + ' – ' + L(r.status)));
+  PORTAL.reqs.filter(r => ['بانتظار المدير', 'بانتظار الموارد البشرية', 'بانتظار الرئيس المباشر', 'بانتظار المحاسب'].includes(r.status)).forEach(r => add(r.from, r.to, 'c-rq', L('طلب') + ' ' + L(r.type) + ' – ' + L(r.status)));
   const td0 = day(today);
   return `<div class="ycal" role="table" aria-label="${L('تقويم إجازاتي')} ${Y}">${MONTHS.map((mn, i) => {
     const n = dim(Y, i + 1); let cells = '';
@@ -3568,6 +3685,16 @@ PV.leaves = function () {
     <div class="panel"><h3>${L('الإجازات التي أخذتها')}</h3>${d.lv.length ? table([[L('النوع')], [L('من')], [L('إلى')], [L('الأيام'), 1]], d.lv.map(l => `<tr>${td(esc(L(l.type)))}${td(dt(l.from))}${td(dt(l.to))}${tn(num(l.days))}</tr>`)) : `<p class="empty">${L('لا توجد إجازات مسجلة.')}</p>`}
       <div class="kv">${Object.entries(b.byType || {}).filter(([, v]) => v).map(([t, v]) => kv(esc(L(t)), num(v) + dayW(v))).join('')}</div></div></div>`;
 };
+PV.team = function () {
+  const d = PORTAL.d, T = d.team || [], R0 = PORTAL.treqs || [], pend = R0.filter(r => r.status === 'بانتظار الرئيس المباشر'), nm = id => (T.find(x => x.id === id) || {}).name || id;
+  const rrow = (r, act) => `<tr>${td(esc(nm(r.id)))}${td(esc(L(r.type)))}${td(dt(r.from))}${td(dt(r.to))}${tn(num(r.days))}${td(pillSt(r.status))}<td style="white-space:normal;min-width:140px">${esc(r.note || '')}</td>${act ? `<td class="acts"><button class="mini ok" data-act="tmok:${r.k}">${L('موافقة')}</button><button class="mini danger" data-act="tmno:${r.k}">${L('رفض')}</button></td>` : ''}</tr>`;
+  return `<h2>${L('فريقي')}</h2>
+    ${d.tperm && d.tperm.req ? `<div class="panel"><h3>${L('طلبات محتاجة موافقتك')} (${pend.length})</h3>${pend.length ? table([[L('الموظف')], [L('النوع')], [L('من')], [L('إلى')], [L('الأيام'), 1], [L('الحالة')], [L('ملاحظات')], ['']], pend.map(r => rrow(r, true))) : `<p class="empty">${L('مفيش طلبات مستنية 👍')}</p>`}
+      <p class="note">${L('موافقتك بتبعت الطلب للاعتماد النهائي، وبعدها الإجازة بتتسجل لوحدها.')}</p></div>
+      ${R0.length > pend.length ? `<div class="panel"><h3>${L('طلبات سابقة')}</h3>${table([[L('الموظف')], [L('النوع')], [L('من')], [L('إلى')], [L('الأيام'), 1], [L('الحالة')], [L('ملاحظات')]], R0.filter(r => !pend.includes(r)).slice(0, 30).map(r => rrow(r, false)))}</div>` : ''}` : ''}
+    <div class="panel"><h3>${L('أعضاء الفريق')} (${T.length})</h3>${table([[L('الموظف')], [L('الوظيفة')], ...(d.tperm && d.tperm.lv ? [[L('رصيد الإجازات'), 1], [L('إجازات حالية وقادمة')]] : [])],
+      T.map(x => `<tr>${td(esc(x.name))}${td(esc(L(x.job)))}${d.tperm && d.tperm.lv ? tn(num(x.lbal)) + td((x.lv || []).filter(l => l.to >= today).map(l => `${esc(L(l.type))} ${dt(l.from)} → ${dt(l.to)}`).join('<br>') || '—') : ''}</tr>`))}</div>`;
+};
 PV.me = function () {
   const d = PORTAL.d, e = d.emp, b = d.bal, en = ENG();
   const docs = d.docs.map(x => ({...x, ...pDocState(x)}));
@@ -3586,11 +3713,11 @@ PV.me = function () {
 const langBtn = () => `<button type="button" class="lang-btn" data-act="lang" aria-label="${ENG() ? 'التبديل إلى العربية' : 'Switch to English'}">${ENG() ? 'عربي' : 'English'}</button>`;
 function renderPortal() {
   applyLangDir();
-  let v = location.hash.slice(1); if (!PVIEWS.some(x => x[0] === v)) v = 'home';
+  let v = location.hash.slice(1); if (!pviews().some(x => x[0] === v)) v = 'home';
   document.getElementById('clinic').textContent = (PORTAL.d ? PORTAL.d.clinic : L('العيادة')) + ' – ' + L('بوابة الموظف');
   document.getElementById('asof').innerHTML = (PORTAL.d ? esc(PORTAL.d.emp.name) + ' · ' + L('رقم') + ' ' + PORTAL.d.emp.id + ' ' : '') + langBtn();
   const lo = document.getElementById('logoutBtn'); if (lo) lo.textContent = L('تسجيل الخروج');
-  document.getElementById('nav').innerHTML = PVIEWS.map(([k, l]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}>${L(l)}</a>`).join('');
+  document.getElementById('nav').innerHTML = pviews().map(([k, l]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}>${L(l)}</a>`).join('');
   let html = PORTAL.d ? PV[v]() : (PORTAL.ready ? pNotReady() : `<div class="splash"><img src="${LOGO_SRC()}" alt=""><p>${L('جاري تحميل ملفك…')}</p></div>`);
   const ft = document.querySelector('#appFoot span'); if (ft) ft.textContent = ENG() ? 'Fan Clinic – Kuwait · Employee portal' : 'مستوصف فن – الكويت · بوابة الموظف';
   if (io.note) html = `<p class="msg toast" role="status">${esc(L(io.note))} <button class="mini" data-act="clrnote" aria-label="${L('إغلاق')}">×</button></p>` + html;
@@ -3626,13 +3753,22 @@ function printCert() {
 async function submitMyReq(v) {
   if (v.from > v.to) throw {msg: L('تاريخ النهاية قبل تاريخ البداية.')};
   const at = new Date().toISOString();
-  await io.db.collection('requests').add({id: PORTAL.emp, type: v.type, from: v.from, to: v.to, days: v.days, note: v.note || '', status: 'بانتظار المدير', at, by: PORTAL.uid,
+  const mg = PORTAL.d && PORTAL.d.mgr != null ? Number(PORTAL.d.mgr) : null;
+  await io.db.collection('requests').add({id: PORTAL.emp, type: v.type, from: v.from, to: v.to, days: v.days, note: v.note || '', ...(mg != null ? {mgr: mg} : {}), status: mg != null ? 'بانتظار الرئيس المباشر' : 'بانتظار المدير', at, by: PORTAL.uid,
     steps: [{a: 'تقديم الطلب من بوابة الموظف', by: PORTAL.uid, at}]});
 }
 async function cancelMyReq(k) {
-  const r = PORTAL.reqs.find(x => x.k === k); if (!r || r.status !== 'بانتظار المدير') return;
+  const r = PORTAL.reqs.find(x => x.k === k); if (!r || !['بانتظار المدير', 'بانتظار الرئيس المباشر'].includes(r.status)) return;
   await io.db.doc('requests/' + k).update({status: 'ملغي', steps: [...(r.steps || []), {a: 'إلغاء من الموظف', by: PORTAL.uid, at: new Date().toISOString()}]});
   io.note = 'تم إلغاء الطلب.'; render();
+}
+async function teamDecide(k, ok) {
+  const r = (PORTAL.treqs || []).find(x => x.k === k); if (!r || r.status !== 'بانتظار الرئيس المباشر') return;
+  const at = new Date().toISOString();
+  try { await io.db.doc('requests/' + k).update({status: ok ? 'بانتظار المحاسب' : 'مرفوض', steps: [...(r.steps || []), {a: ok ? 'موافقة الرئيس المباشر' : 'رفض الرئيس المباشر', by: PORTAL.uid, at}]});
+    io.note = ok ? 'تمت الموافقة، والطلب راح للاعتماد النهائي.' : 'تم رفض الطلب.'; }
+  catch (e) { io.note = writeErr(e); }
+  render();
 }
 async function changeMyPw(v) {
   const u = firebase.auth().currentUser; if (!u) throw {msg: L('سجل الدخول مرة أخرى.')};
