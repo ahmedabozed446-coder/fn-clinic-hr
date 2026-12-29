@@ -2032,7 +2032,10 @@ function render() {
   else if (!D.emps.length) html = `<div class="panel"><p class="empty">لا توجد بيانات بعد. ${may('import') ? 'افتح <a href="#data" style="color:var(--accent)">Excel والنسخ</a> وارفع ملف النظام.' : 'اطلب من المدير رفع ملف النظام.'}</p></div>`;
   else html = R[v]();
   if (io.note) html = `<p class="msg toast" role="status">${esc(io.note)} <button class="mini" data-act="clrnote" aria-label="إغلاق">×</button></p>` + html;
-  if (io.offline && full) html = `<p class="msg warn">الاتصال بالخادم متقطع: ما تراه قد لا يكون آخر نسخة، والحفظ قد يفشل حتى يعود الاتصال.</p>` + html;
+  if (io.offline && full) html = `<p class="msg warn">${io.offWhy === 'quota' ? 'حد Firebase اليومي المجاني خلص: تقدر تشوف البيانات، والحفظ هيرجع يشتغل لما الحد يتجدد (حوالي 11 الصبح بتوقيت الكويت).'
+    : String(io.offWhy || '').startsWith('perm:') ? `قواعد الأمان في Firebase رافضة قراءة «${esc(io.offWhy.slice(5))}». انشر ملف firestore.rules الأخير من Firestore ← Rules ← Publish.`
+    : 'الاتصال بالخادم متقطع: ما تراه قد لا يكون آخر نسخة، والحفظ قد يفشل حتى يعود الاتصال.'}</p>` + html;
+  if (io.arcErr && full && myRole() === 'مدير') html = `<p class="msg warn">أرشيف الطلبات مش شغال لأن قواعد الأمان الجديدة لسه ما اتنشرتش: انشر firestore.rules الأخير من Firestore ← Rules ← Publish.</p>` + html;
   document.getElementById('app').innerHTML = html;
   const sp = document.getElementById('syncPill'), stxt = document.getElementById('syncTxt');
   if (sp && stxt) {
@@ -2339,8 +2342,13 @@ async function startSession(fbUser) {
   if (ROLES[me.id] && ROLES[me.id].disabled) return kickDisabled();
   if (ROLES[me.id] && ROLES[me.id].role === 'موظف') return startPortal(fbUser, ROLES[me.id].emp);
 
-  const onErr = err => {
+  const onErr = (err, k) => {
+    const code = err && err.code;
+    console.warn('listen failed', k, code, err && err.message);
+    // الأرشيف اختياري: لو قواعد الأمان الجديدة لسه ما اتنشرتش، الموقع يكمل عادي ويبلّغ بس
+    if (k === 'reqarc' && code === 'permission-denied') { io.arcErr = true; return render(); }
     io.offline = true;
+    io.offWhy = code === 'resource-exhausted' ? 'quota' : code === 'permission-denied' ? 'perm:' + k : 'net';
     if (io.mode === 'loading') {
       io.msg = 'تعذر قراءة البيانات. تحقق من اتصال الإنترنت أو قواعد أمان Firestore.';
     }
@@ -2353,7 +2361,7 @@ async function startSession(fbUser) {
       s.docs.forEach(d => { o[d.id] = d.data(); });
       if (!(s.metadata && s.metadata.fromCache)) io.offline = false;
       apply(o, s);
-    }, onErr);
+    }, e => onErr(e, k));
     unsubs.push(u);
   };
 
