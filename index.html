@@ -357,7 +357,9 @@ const dt = s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `
 const day = s => new Date(s + 'T00:00:00Z').getTime();
 const sum = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
 const nameOf = id => empById[id] ? empById[id].name : 'غير موجود';
-const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+// التاريخ دايماً بتوقيت الكويت، مهما كان توقيت الجهاز، علشان كل الأجهزة تتفق على "النهارده"
+const localToday = () => { try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Kuwait', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()); }
+  catch (e) { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); } };
 let today = localToday();
 setInterval(() => { const t = localToday(); if (t !== today) { today = t; try { if (io.mode === 'full' && typeof rebuild === 'function') rebuild(); render(); } catch (e) {} } }, 60e3);
 
@@ -433,7 +435,7 @@ function balance(e) {
   return {calc, years, total, accrued, accruedLegal, lostDays: accruedLegal - accrued, taken, enc, adjL, adjE, lbal, lval, eos, eosDays, pct, eosRes: eos * pct, advTotal, repaid, advBal: advTotal - repaid,
           net: eos + lval - (advTotal - repaid), byType};
 }
-const st = {y: years[0], m: 1, emp: null, fy: years[0], fm: 0, fe: 0, init: false, py: new Date().getFullYear(), pm: new Date().getMonth() + 1, dstat: '', acol: '', ry: 0, rm: 0, sreason: 'إنهاء من صاحب العمل', sdate: ''};
+const st = {y: years[0], m: 1, emp: null, fy: years[0], fm: 0, fe: 0, init: false, py: new Date().getFullYear(), pm: new Date().getMonth() + 1, dstat: '', reqy: '', acol: '', ry: 0, rm: 0, sreason: 'إنهاء من صاحب العمل', sdate: ''};
 function setData(d) {
   for (const k of ['plan', 'docs', 'hist', 'pen', 'adj', 'adv', 'lv', 'enc', 'eos', 'cert']) d[k] = d[k] || [];
   D = d; S = D.settings; CUR = S.currency || '';
@@ -738,7 +740,7 @@ const DOC_TYPES = ['البطاقة المدنية', 'جواز السفر', 'ال
 const PEN_TYPES = ['لفت نظر', 'إنذار شفهي', 'إنذار كتابي', 'خصم من الراتب', 'إيقاف عن العمل'];
 const PAY_METHODS = ['تحويل راتب', 'شيك', 'نقدي', 'أخرى'];
 const REASONS = ['إنهاء من صاحب العمل', 'انتهاء العقد / عدم التجديد', 'استقالة', 'استقالة الموظفة خلال سنة من الزواج', 'استقالة بسبب إخلال صاحب العمل', 'وفاة أو عجز كلي', 'فصل تأديبي (المادة 41)'];
-let CLOSE = {}, REQ = [], AUD = [], ROLES = {}, USERS = {}, NAMES = {};
+let CLOSE = {}, REQ = [], REQ_LIVE = [], ARC = {}, AUD = [], ROLES = {}, USERS = {}, NAMES = {};
 const COLNAME = {enc: 'استبدال الإجازات', eos: 'تسويات نهاية الخدمة', cert: 'شهادات الراتب', adj: 'تسويات الأرصدة', emps: 'الموظفين', lv: 'الإجازات', plan: 'خطة الإجازات', adv: 'السلف', docs: 'المستندات', hist: 'سجل الرواتب', pen: 'الجزاءات', pay: 'كشف الرواتب',
   settings: 'الإعدادات', close: 'اعتماد الرواتب', req: 'طلبات الإجازة', roles: 'الصلاحيات', import: 'رفع Excel', backup: 'النسخ الاحتياطية'};
 
@@ -1462,8 +1464,36 @@ async function closeAction(y, m, act, comment) {
   catch (e) { io.note = writeErr(e); }
   render();
 }
+/* ---------- أرشفة الطلبات المنتهية ----------
+   الطلب المنتهي (معتمد/مرفوض/ملغي) اللي عدى عليه 90 يوم بيتنقل لمستند السنة reqarc/{سنة}
+   ويفضل معروض عادي في صفحة الاعتمادات، بس من غير ما يتقري لوحده مع كل فتحة للموقع */
+const RQDONE = ['معتمد', 'مرفوض', 'ملغي'], ARC_DAYS = 90;
+function mergeReq() {
+  const live = new Set(REQ_LIVE.map(r => r.k)), arc = [];
+  for (const [y, d] of Object.entries(ARC)) for (const r of (d && d.list) || []) if (!live.has(r.k)) arc.push({...r, arc: y});
+  REQ = [...REQ_LIVE, ...arc].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+}
+const reqLast = r => ((r.steps || []).slice(-1)[0] || {}).at || r.at || '';
+async function archiveReqs() {
+  if (!io.db || myRole() !== 'مدير') return; // المسح من الطلبات للمدير بس في قواعد الأمان
+  const cut = new Date(Date.now() - ARC_DAYS * 864e5).toISOString();
+  const old = REQ_LIVE.filter(r => RQDONE.includes(r.status) && reqLast(r) && reqLast(r) < cut).slice(0, 300);
+  if (!old.length) return;
+  const byY = {};
+  for (const r of old) { const y = String((r.from || r.at || '').slice(0, 4) || 'other'); (byY[y] = byY[y] || []).push(r); }
+  try {
+    for (const [y, list] of Object.entries(byY)) {
+      const ref = io.db.doc('reqarc/' + y), snap = await ref.get(), cur = (snap.exists && snap.data().list) || [];
+      const have = new Set(cur.map(r => r.k)), add = list.filter(r => !have.has(r.k)).map(r => { const x = {...r}; delete x.arc; return x; });
+      if (add.length) await ref.set({y, at: new Date().toISOString(), list: [...cur, ...add]});
+      // نمسح الأصل بس بعد ما اتأكدنا إنه اتحفظ في الأرشيف
+      for (const r of list) await io.db.doc('requests/' + r.k).delete();
+    }
+  } catch (e) { console.warn('archive failed', e); }
+}
 async function reqAction(k, act) {
   const r = REQ.find(x => x.k === k); if (!r) return;
+  if (r.arc) { io.note = 'الطلب ده في الأرشيف ومينفعش يتعدّل. لو عايز تلغي الإجازة امسحها من صفحة «الإجازات».'; return render(); }
   const now = new Date().toISOString();
   const map = {'mok': ['موافقة المدير', 'بانتظار المحاسب'], 'mno': ['رفض المدير', 'مرفوض'], 'hok': ['الاعتماد النهائي', 'معتمد'], 'hno': ['رفض الاعتماد النهائي', 'مرفوض'], 'cancel': ['إلغاء الطلب', 'ملغي'], 'void': ['إلغاء بعد الاعتماد', 'ملغي']};
   const [label, next] = map[act];
@@ -1493,12 +1523,15 @@ function reqInfo(r) {
 }
 R.approvals = function () {
   const pend = REQ.filter(r => RQPEND.includes(r.status));
-  const done = REQ.filter(r => !pend.includes(r)).slice(0, 30);
+  const allDone = REQ.filter(r => !pend.includes(r));
+  const arcYears = [...new Set(allDone.map(r => (r.from || r.at || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  const fy = st.reqy || '';
+  const done = fy ? allDone.filter(r => (r.from || r.at || '').startsWith(fy)) : allDone.slice(0, 30);
   const btns = r => {
     const b = [];
     if (RQ1.includes(r.status) && may('req-manager')) b.push(`<button class="mini ok" data-act="req:${r.k}:mok">موافقة</button><button class="mini danger" data-act="req:${r.k}:mno">رفض</button>`);
     if (r.status === RQM && may('req-manager')) b.push(`<button class="mini ok" data-act="req:${r.k}:mok" title="بدل الرئيس المباشر">موافقة بدل الرئيس</button>`);
-    if (r.status === 'معتمد' && may('req-admin')) b.push(`<button class="mini danger" data-act="req:${r.k}:void" title="يلغي الطلب ويشيل الإجازة من السجل">إلغاء</button>`);
+    if (r.status === 'معتمد' && may('req-admin') && !r.arc) b.push(`<button class="mini danger" data-act="req:${r.k}:void" title="يلغي الطلب ويشيل الإجازة من السجل">إلغاء</button>`);
     if (RQ2.includes(r.status) && may('req-hr')) b.push(`<button class="mini ok" data-act="req:${r.k}:hok">اعتماد نهائي</button><button class="mini danger" data-act="req:${r.k}:hno">رفض</button>`);
     if (pend.includes(r) && r.by === me.id) b.push(`<button class="mini" data-act="req:${r.k}:cancel">إلغاء</button>`);
     b.push(`<button class="mini" data-act="printreq:${r.k}">طباعة</button>`);
@@ -1527,7 +1560,9 @@ R.approvals = function () {
   <div class="panel"><h3>اعتماد رواتب الشهور</h3>${table([['الشهر'], ['الصفوف', 1], ['الصافي', 1], ['الحالة'], ['تنبيه'], ['آخر إجراء'], ['']], months.map(crow))}
     <p class="note">المسار: المحاسب يرسل الشهر للاعتماد ← المدير يعتمد أو يرفض ← المحاسب يسجل الدفع. الشهر المعتمد يُقفل ولا يقبل إضافة أو تعديل أو حذف حتى يعيد المدير فتحه، وأي اختلاف عن أرقام الاعتماد يظهر بالأحمر.</p></div>
   ${Object.entries(CLOSE).filter(([, c]) => c.status === 'بانتظار الاعتماد').map(([k]) => varPanel(+k.slice(0, 4), +k.slice(5, 7))).join('')}
-  ${done.length ? `<div class="panel"><h3>آخر الطلبات المنتهية</h3>${table([['الموظف'], ['النوع'], ['من'], ['إلى'], ['الأيام', 1], ['الحالة'], ['قدّمه'], ['الرصيد والتغطية'], ['ملاحظات'], ['']], done.map(reqRow))}</div>` : ''}`;
+  ${allDone.length ? `<div class="panel"><div class="row between"><h3>${fy ? 'الطلبات المنتهية – ' + fy : 'آخر الطلبات المنتهية'}</h3>
+    <label for="reqy">السنة<select id="reqy" data-ks="reqy">${opt('', 'آخر 30 طلب', fy)}${arcYears.map(y => opt(y, y, fy)).join('')}</select></label></div>${table([['الموظف'], ['النوع'], ['من'], ['إلى'], ['الأيام', 1], ['الحالة'], ['قدّمه'], ['الرصيد والتغطية'], ['ملاحظات'], ['']], done.map(reqRow))}
+    <p class="note">الطلبات المنتهية اللي عدى عليها ${ARC_DAYS} يوم بتتنقل للأرشيف لوحدها، وبتفضل معروضة هنا. اختار السنة علشان تشوف كل طلباتها.</p></div>` : ''}`;
 };
 R.docs = function () {
   const rows = D.docs.map(d => ({...d, ...docState(d)})).sort((a, b) => ({'منتهي': 0, 'ينتهي قريباً': 1, 'غير مسجل': 3, 'ساري': 2}[a.s] - {'منتهي': 0, 'ينتهي قريباً': 1, 'غير مسجل': 3, 'ساري': 2}[b.s]) || (a.exp || '9').localeCompare(b.exp || '9'));
@@ -2130,7 +2165,7 @@ document.addEventListener('click', e => {
 });
 modal.addEventListener('submit', e => { e.preventDefault(); submitForm(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && MODAL.open) { MODAL.open = false; renderModal(); } });
-addEventListener('hashchange', () => { io.note = ''; CONFIRM.key = null; document.body.classList.remove('navopen'); render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (location.hash === '#audit') try { syncMyPermissions(); } catch (e) {} io.note = ''; CONFIRM.key = null; document.body.classList.remove('navopen'); render(); scrollTo(0, 0); });
 
 const raw = {hr: null, pay: null};
 function rebuild() {
@@ -2222,7 +2257,7 @@ function stopSession() {
   unsubs = [];
   if (auditUnsub) { try { auditUnsub(); } catch (e) {} auditUnsub = null; }
   raw.hr = null; raw.pay = null;
-  ATT = {}; ATTCFG = null; CLOSE = {}; REQ = []; AUD = []; ROLES = {}; USERS = {}; STAFF = {}; LOGIN = {}; STAFF_READY = false; clearTimeout(staffTimer);
+  ATT = {}; ATTCFG = null; CLOSE = {}; REQ = []; REQ_LIVE = []; ARC = {}; AUD = []; ROLES = {}; USERS = {}; STAFF = {}; LOGIN = {}; STAFF_READY = false; clearTimeout(staffTimer);
   Object.assign(PORTAL, {d: null, reqs: [], emp: null, uid: null, ready: false, err: false});
   Object.assign(D, {emps: [], pay: [], adv: [], lv: [], plan: [], docs: [], hist: [], pen: [], adj: [], enc: [], eos: [], cert: []}); empById = {}; BAL = {}; io.staffErr = false;
   me.id = null; me.isOwner = false; me.canEdit = false;
@@ -2248,7 +2283,8 @@ function syncMyPermissions() {
   const r = (ROLES[me.id] && ROLES[me.id].role) || 'مشاهد';
   me.isOwner = r === 'مدير';
   me.canEdit = ['مدير', 'موارد بشرية', 'محاسب', 'محرر'].includes(r);
-  if (me.canEdit && !auditUnsub && io.db) {
+  // سجل التعديلات بيتحمّل بس لما تفتح صفحته (كان بياخد 300 قراءة مع كل فتحة للموقع)
+  if (me.canEdit && !auditUnsub && io.db && location.hash === '#audit') {
     auditUnsub = io.db.collection('audit').orderBy('at', 'desc').limit(300).onSnapshot(s => {
       AUD = s.docs.map(d => d.data());
       if (location.hash === '#audit') render();
@@ -2351,10 +2387,10 @@ async function startSession(fbUser) {
   sub('att', o => { ATT = o; if (location.hash === '#att' || location.hash === '#payroll') render(); });
   sub('login', o => { LOGIN = o; if (location.hash === '#admin') render(); });
   sub('staff', o => { STAFF = o; STAFF_READY = true; scheduleStaffSync(); });
-  sub('requests', (o, s) => {
-    REQ = s.docs.map(d => ({...d.data(), k: d.id})).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
-    render();
-  });
+  sub('requests', (o, s) => { REQ_LIVE = s.docs.map(d => ({...d.data(), k: d.id})); mergeReq(); render(); });
+  // الأرشيف: كل سنة في مستند واحد، فقراءة طلبات سنة كاملة = قراءة واحدة بس
+  sub('reqarc', o => { ARC = o || {}; mergeReq(); render(); });
+  setTimeout(archiveReqs, 9000);
 
   syncMyPermissions();
   setTimeout(autoBackup, 4000);
